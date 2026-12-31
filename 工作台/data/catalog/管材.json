@@ -1,0 +1,104 @@
+{
+  "checked_on": "2026-10-29",
+  "scope": "產品標準只核其適用範圍與狀態；型錄選型、安裝空間、壓力等級須另核。未知不當通過。",
+  "sources": [
+    {
+      "id": "GB-PPR",
+      "title": "GB/T 18742.2-2017 冷熱水用聚丙烯管材（平台顯示現行、修訂中）",
+      "url": "https://std.samr.gov.cn/gb/search/gbDetailed?id=71F772D81F71D3A7E05397BE0A0AB82A",
+      "verified": "標準名稱、現行狀態、修訂計畫；未取得條文全文，不援引表號"
+    },
+    {
+      "id": "GB-DRAIN",
+      "title": "GB/T 5836.1-2018 建築排水用PVC-U管材（現行）",
+      "url": "https://openstd.samr.gov.cn/bzgk/std/newGbInfo?hcno=F5B370DA33B107EA07D6FB4144CCE962",
+      "verified": "標準名稱、範圍與狀態；不是坡度設計依據"
+    },
+    {
+      "id": "GB-CONDUIT",
+      "title": "GB/T 20041.21-2017 剛性導管系統（現行）",
+      "url": "https://openstd.samr.gov.cn/bzgk/std/newGbInfo?hcno=FE4B0307BC598ED9E12B22A3E90E68A9",
+      "verified": "標準名稱、現行狀態；平台因採標版權未提供正文，不援引內徑/填充率"
+    },
+    {
+      "id": "MFR-AC",
+      "title": "三星AM056MNLSEH1SC：液管6.35、氣管12.7、排水VP25外徑32mm、機身900×199×440mm",
+      "url": "https://www.samsung.com.cn/business/system-air-conditioners/vrf-dvm/ac-dvm-amxxxmnlpeh1sc-am063jnlseh3sc-am056mnlseh1sc/",
+      "verified": "廠商產品頁的連接外徑與尺寸；只適用此型號，不是所有空調通用規格"
+    }
+  ],
+  "profiles": {
+    "ppr20": {
+      "name": "PP-R dₙ20 示範選型",
+      "outer_mm": 20,
+      "insulation_mm": 10,
+      "standard": "GB-PPR",
+      "basis": "20mm外徑沿用原研究，並非DN20的同義詞；單邊保溫10mm是我判斷的樣板佔位。企業S04要求保溫、管卡≤600/轉角≤200mm；壁厚、S系列、設計溫壓、品牌未核。",
+      "url": "https://std.samr.gov.cn/gb/search/gbDetailed?id=71F772D81F71D3A7E05397BE0A0AB82A"
+    },
+    "pvc50": {
+      "name": "PVC-U 外徑50 樣板支管",
+      "outer_mm": 50,
+      "insulation_mm": 0,
+      "standard": "GB-DRAIN",
+      "basis": "外徑50mm、無保溫及坡度2%是我判斷的樣板選型；未按排水當量/通氣條件定徑。產品標準不是坡度依據。",
+      "url": "https://openstd.samr.gov.cn/bzgk/std/newGbInfo?hcno=F5B370DA33B107EA07D6FB4144CCE962"
+    },
+    "pvc110": {
+      "name": "PVC-U 外徑110 樣板支管",
+      "outer_mm": 110,
+      "insulation_mm": 0,
+      "standard": "GB-DRAIN",
+      "basis": "外徑110mm、無保溫及坡度2%是我判斷的樣板選型；存水彎、通氣、樓板孔與立管接駁未核。",
+      "url": "https://openstd.samr.gov.cn/bzgk/std/newGbInfo?hcno=F5B370DA33B107EA07D6FB4144CCE962"
+    },
+    "power20": {
+      "name": "強電剛性管 外徑20 樣板",
+      "outer_mm": 20,
+      "insulation_mm": 0,
+      "standard": "GB-CONDUIT",
+      "basis": "外徑20mm及轉彎尺寸為我判斷的樣板；企業S02管卡≤800mm，S05槽內雙45度彎。尚無導線根數/截面、內徑、填充率、回路驗算。",
+      "url": "https://openstd.samr.gov.cn/bzgk/std/newGbInfo?hcno=FE4B0307BC598ED9E12B22A3E90E68A9"
+    },
+    "data20": {
+      "name": "弱電剛性管 外徑20 樣板",
+      "outer_mm": 20,
+      "insulation_mm": 0,
+      "standard": "GB-CONDUIT",
+      "basis": "外徑20mm為我判斷的樣板；與強電分開顯示。未建屏蔽細節、接地與弱電最小彎曲半徑核定。",
+      "url": "https://openstd.samr.gov.cn/bzgk/std/newGbInfo?hcno=FE4B0307BC598ED9E12B22A3E90E68A9"
+    },
+    "copper_liquid": {
+      "name": "冷媒液管 外徑6.35",
+      "outer_mm": 6.35,
+      "insulation_mm": 13,
+      "standard": "MFR-AC",
+      "basis": "6.35mm取三星該型號產品連接尺寸。保溫13mm、轉彎半徑150mm及卡間距1m是我判斷的樣板，未核安裝手冊及實際工況。",
+      "url": "https://www.samsung.com.cn/business/system-air-conditioners/vrf-dvm/ac-dvm-amxxxmnlpeh1sc-am063jnlseh3sc-am056mnlseh1sc/"
+    },
+    "copper_gas": {
+      "name": "冷媒氣管 外徑12.7",
+      "outer_mm": 12.7,
+      "insulation_mm": 13,
+      "standard": "MFR-AC",
+      "basis": "12.7mm取三星該型號產品連接尺寸。保溫13mm、轉彎半徑150mm及卡間距1m是我判斷的樣板，不能推及其他空調。",
+      "url": "https://www.samsung.com.cn/business/system-air-conditioners/vrf-dvm/ac-dvm-amxxxmnlpeh1sc-am063jnlseh3sc-am056mnlseh1sc/"
+    },
+    "condensate32": {
+      "name": "空調冷凝水 VP25 外徑32",
+      "outer_mm": 32,
+      "insulation_mm": 9,
+      "standard": "MFR-AC",
+      "basis": "VP25(外徑32mm)取三星產品連接。保溫9mm、坡度1%、支撐1m是我判斷的樣板，未引為廠商/國標要求；未做提升泵水力。",
+      "url": "https://www.samsung.com.cn/business/system-air-conditioners/vrf-dvm/ac-dvm-amxxxmnlpeh1sc-am063jnlseh3sc-am056mnlseh1sc/"
+    },
+    "lighting20": {
+      "name": "照明PVC保護線管20mm候選",
+      "outer_mm": 20,
+      "insulation_mm": 0,
+      "standard": "GB-CONDUIT",
+      "basis": "20mm外徑為我判斷的佔位；控制示意不作實際管路，原預埋路徑／品牌／彎曲／線徑與根數未核",
+      "url": "https://openstd.samr.gov.cn/bzgk/std/newGbInfo?hcno=FE4B0307BC598ED9E12B22A3E90E68A9"
+    }
+  }
+}

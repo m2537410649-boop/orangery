@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+工作台/projects/
+工作台/out/
+工作台/chinotto/adaptagrams/
+*.dylib
+端到端识别/数据/

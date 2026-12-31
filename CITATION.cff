@@ -1,0 +1,7 @@
+cff-version: 1.2.0
+message: "引用本專案時請保留作者署名 Mr.Tangerine。"
+title: "橘园 Orangery（CAD 自动化）"
+type: software
+authors:
+  - name: "Mr.Tangerine"
+version: "2.0.0"

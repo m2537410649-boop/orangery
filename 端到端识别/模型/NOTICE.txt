@@ -1,0 +1,5 @@
+Copyright 2026 Mr.Tangerine
+模型權重採 CC BY-NC-SA 4.0，不得商用，無擔保。見 ../LICENSE。https://creativecommons.org/licenses/by-nc-sa/4.0/
+
+訓練來源說明：訓練用到標示非商業授權的資料（SpatialLM、Structured3D、AntPlan、FloorPlanCAD 等）及自有使用條款的資料
+（3D-FRONT 等），見根目錄 DATASETS.md。本授權只及於作者自己的權利；再散布前請自行確認上游條款。

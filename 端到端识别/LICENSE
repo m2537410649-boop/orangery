@@ -1,0 +1,13 @@
+Copyright 2026 Mr.Tangerine
+
+本目錄的模型（原創程式與權重，含 模型/ 的 .pt 與 citron/taste.json）採
+CC BY-NC-SA 4.0（署名—非商業性使用—相同方式分享 4.0 國際）授權。
+
+全文：https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode
+摘要：https://creativecommons.org/licenses/by-nc-sa/4.0/
+
+* 署名：保留作者 Mr.Tangerine、授權連結，並標明修改。
+* 非商業：可學習、研究與改作，不得用於商業目的。
+* 相同方式分享：分享改作時須採同樣的授權。
+
+無任何擔保。第三方資料與依賴維持各自條款，見根目錄 DATASETS.md 與 模型/NOTICE.txt。

@@ -1,0 +1,778 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>橘园 · 量房图进来，整套施工图出去</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/home-rules.js"></script>
+  <script defer src="/feature-geometry.js"></script>
+  <script defer src="/corrections.js"></script>
+  <script defer src="/wall-plan.js"></script>
+  <script defer src="/building-model.js"></script>
+  <script defer src="/wall-workflow.js"></script>
+  <script defer src="/layout-engine.js"></script>
+  <script defer src="/mep-engine.js"></script>
+  <script type="module" src="/mep-3d.js"></script>
+  <script defer src="/project-store.js"></script>
+  <script defer src="/mep-edits.js"></script>
+  <script defer src="/mep-issues.js"></script>
+  <script defer src="/mep-stage.js"></script>
+  <script defer src="/desk.js"></script>
+  <script defer src="/sheet-table.js"></script>
+  <script defer src="/construction-export.js"></script>
+  <script defer src="/finish-stage.js"></script>
+  <script defer src="/production.js"></script>
+  <script defer src="/room-tools.js"></script>
+  <script defer src="/quote.js"></script>
+  <script defer src="/ai-trainer.js"></script>
+  <script defer src="/app.js"></script>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-side">
+    <div class="brand">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path class="brand-segment" d="M12 12L12.00 3.40A8.6 8.6 0 0 1 18.08 5.92Z"/><circle cx="12" cy="12" r="10.4"/><path d="M12 12L20.60 12.00M12 12L18.08 18.08M12 12L12.00 20.60M12 12L5.92 18.08M12 12L3.40 12.00M12 12L5.92 5.92M12 12L12.00 3.40M12 12L18.08 5.92"/></svg>
+      <strong>橘园</strong>
+    </div>
+    <button id="drop" class="drop" type="button" aria-label="更换图纸"><small id="filename"></small></button>
+  </div>
+  <nav id="stage-stepper" class="stage-stepper" aria-label="这套家的各层图" hidden>
+    <button class="stage-step" type="button" data-stage="review" aria-current="step">原图</button>
+    <button class="stage-step" type="button" data-stage="wall">拆改</button>
+    <button class="stage-step" type="button" data-stage="layout">平面</button>
+    <button class="stage-step" type="button" data-stage="finish">墙地</button>
+    <button class="stage-step" type="button" data-stage="ceiling">吊顶</button>
+    <button class="stage-step" type="button" data-stage="mep">水电</button>
+    <button class="stage-step" type="button" data-stage="model">三维</button>
+    <button class="stage-step" type="button" data-stage="construction">图纸</button>
+  </nav>
+  <div class="topbar-side is-end">
+    <div id="engine-bar" class="engine-bar" role="group" aria-label="识别引擎切换">
+      <span class="engine-label">识别引擎</span>
+      <div class="engine-switch">
+        <button id="engine-hybrid" class="button subtle" type="button" aria-pressed="true" title="识别墙体、门窗和房间，并自动填房名">正式识别</button>
+        <button id="engine-ai" class="button subtle" type="button" aria-pressed="false" title="Calamansi 小青柑 100% 原始预测线（零修饰），用于排查漏线与调教训练">纯 AI (v02)</button>
+      </div>
+      <span id="engine-badge" class="engine-badge" hidden></span>
+      <button id="ai-finish-next-top" class="button subtle" type="button" hidden title="保存当前修改为 AI 教材，后台自动开始训练并立刻切到下一张图">存为教材并后台训练</button>
+      <button id="ai-train-toggle" class="button subtle engine-drawer-btn" type="button" aria-pressed="false" title="打开 AI 调教循环面板（批量队列、自动后台训练、版本回滚）">调教 AI</button>
+    </div>
+    <span id="save-state" class="save-state" role="status" hidden></span>
+    <button id="quote-open" class="button subtle" type="button" aria-pressed="false" title="按现在的平面算出硬装工程量和报价" hidden>报价</button>
+  </div>
+</header>
+<main id="workspace" class="workspace" data-loaded="false">
+  <div id="sheet-picker" class="sheet-picker" role="dialog" aria-labelledby="sheet-picker-title" hidden>
+    <div class="sheet-picker-head">
+      <div><h2 id="sheet-picker-title"></h2><p id="sheet-picker-note" class="muted"></p></div>
+      <button id="sheet-picker-close" class="button subtle" type="button">关闭</button>
+    </div>
+    <div id="sheet-picker-cards" class="sheet-picker-cards"></div>
+  </div>
+  <aside class="result-panel panel" aria-labelledby="result-title">
+    <div class="result-head">
+      <h2 id="result-title" class="pane-title">房间</h2>
+      <span id="room-count" class="count"></span>
+    </div>
+    <details id="sheet-frames" class="sheet-frames" hidden>
+      <summary>切换图框</summary><div id="sheet-cards" class="sheet-cards"></div>
+    </details>
+    <div id="objects" class="objects" tabindex="0" aria-label="图层与构件清单" hidden></div>
+  </aside>
+  <aside id="layout-room-panel" class="result-panel panel layout-room-panel" hidden aria-labelledby="layout-room-panel-title">
+    <div class="result-head layout-room-panel-head">
+      <h2 id="layout-room-panel-title" class="pane-title">房间</h2>
+      <span id="layout-progress-badge" class="count">0/0</span>
+    </div>
+    <button id="layout-overview-btn" class="button tool layout-overview-back" type="button" hidden>← 返回全屋总览</button>
+    <div id="layout-room-list" class="objects layout-room-list" tabindex="0" aria-label="区域清单"></div>
+  </aside>
+  <section class="center panel" aria-label="图纸视图">
+    <div class="view-top">
+      <h1 id="view-title">原图</h1>
+      <div id="wall-views" class="view-tabs wall-views" role="group" aria-label="墙体拆改视图" hidden>
+        <button id="wall-before" class="button subtle" type="button" aria-pressed="false">改前</button>
+        <button id="wall-change" class="button subtle" type="button" aria-pressed="true">标记</button>
+        <button id="wall-after" class="button subtle" type="button" aria-pressed="false">改后</button>
+        <button id="wall-compare" class="button subtle" type="button" aria-pressed="false">对比</button>
+      </div>
+      <button id="tools-toggle" class="button subtle" type="button" aria-pressed="false" title="补画漏掉的墙和门窗、框选范围、项目文件" hidden>补画与文件</button>
+    </div>
+    <div id="canvas" aria-busy="false">
+      <svg id="drawing" xmlns="http://www.w3.org/2000/svg" tabindex="-1" aria-label="可缩放的 DXF 叠图" role="img"></svg>
+      <div id="empty" class="empty">
+        <div class="launch">
+          <div class="launch-content">
+            <h1>丢一张量房图<span>拿走整套施工图</span></h1>
+            <p class="launch-promise">认墙、布置、水电、出图，一分钟左右自动做完。<br>哪张不满意，就在哪张上改，其余的跟着变。</p>
+            <div class="launch-actions">
+              <button id="open-empty" class="button primary" type="button">打开量房图</button>
+              <button id="quote-empty" class="button subtle launch-second" type="button">方案做完了，只算报价</button>
+            </div>
+            <p id="launch-note" class="launch-note" hidden>这是 DWG。请在 AutoCAD 里点「文件 → 另存为」，格式选 DXF，再把存出来的文件拖进来。</p>
+            <p class="launch-format">把 DXF 拖到这一页也行。图纸只在这台电脑上处理。</p>
+            <div id="recent-projects" class="recent-projects" hidden>
+              <h2>最近的项目</h2>
+              <ul id="recent-list"></ul>
+            </div>
+          </div>
+          <div class="launch-sheets" aria-hidden="true">
+            <img src="/samples/floor.webp" alt=""><img src="/samples/switches.webp" alt=""><img src="/samples/furniture.webp" alt="">
+          </div>
+        </div>
+      </div>
+      <svg id="import-preview" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" hidden></svg>
+      <div id="wall-divider" hidden>
+        <span>改前</span><span>改后</span>
+        <input id="compare-split" aria-label="改前与改后分界线" type="range" min="0" max="100" value="50">
+      </div>
+      <div id="resume-bar" class="resume-bar" hidden>
+        <span id="resume-text"></span>
+        <button id="resume-open" class="button primary" type="button">继续上次</button>
+        <button id="resume-dismiss" class="button subtle" type="button">不用，重新开始</button>
+      </div>
+      <div id="sketch-tip" aria-hidden="true" hidden></div>
+      <div id="instruction" hidden></div><div id="draft-readout" aria-hidden="true" hidden></div>
+      <div id="selection-toolbar" class="selection-toolbar" hidden>
+        <button id="selection-toolbar-handle" class="button toolbar-handle" type="button" aria-label="移动工具栏" title="拖拽移动工具栏">⠿</button>
+        <div id="selection-toolbar-actions" class="selection-toolbar-actions" role="group" aria-label="构件操作"></div>
+      </div>
+      <div class="view-bottom">
+        <div id="survey-readout" class="survey-readout" hidden>
+          <div class="scale" aria-label="图面比例尺">
+            <div id="scale-line" class="scale-line" aria-hidden="true"></div>
+            <output id="scale-distance" aria-live="off">—</output>
+          </div>
+          <div id="coordinates" class="coordinates" role="group" aria-label="光标坐标（毫米）" hidden>
+            <span>X <output id="cursor-x" aria-live="off">—</output></span>
+            <span>Y <output id="cursor-y" aria-live="off">—</output></span>
+          </div>
+        </div>
+        <div class="zoom" role="group" aria-label="缩放">
+          <button id="fit" class="fit-button" type="button" title="缩放到全图" disabled>全图</button>
+          <button id="minus" type="button" aria-label="缩小" disabled>−</button>
+          <output id="zoomlevel">—</output>
+          <button id="plus" type="button" aria-label="放大" disabled>＋</button>
+        </div>
+      </div>
+    </div>
+    <div class="metrics" id="review-metrics" hidden>
+      <div><span>房间面积</span><strong id="room-total">—</strong></div>
+      <div id="balcony-metric" hidden><span>阳台面积</span><strong id="balcony-total">—</strong></div>
+      <div><span>已核对</span><strong id="review-total">—</strong></div>
+    </div>
+    <div class="metrics" id="wall-metrics" hidden>
+      <div><i class="cut-swatch"></i><span>拟拆</span><strong id="wall-cut-total">0</strong></div>
+      <div><i class="new-swatch"></i><span>新建</span><strong id="wall-new-total">0</strong></div>
+    </div>
+  </section>
+  <section id="production-view" class="panel production-view" hidden aria-labelledby="production-title">
+    <div class="view-top production-view-top">
+      <div class="production-title-wrap">
+        <h1 id="production-title"></h1>
+        <span id="layout-live-badge" class="live-badge" hidden></span>
+      </div>
+      <div class="production-top-controls">
+        <button id="stage-undo" class="button subtle" type="button" title="只撤销本阶段的上一步（Cmd/Ctrl+Z）" disabled>撤销</button>
+        <div id="layout-overlays" class="view-tabs" role="group" aria-label="实时辅助图层" hidden>
+          <button id="layout-toggle-clearance" class="button subtle" type="button" aria-pressed="true">净空区</button>
+          <button id="layout-toggle-doors" class="button subtle" type="button" aria-pressed="true">门扇区</button>
+          <button id="layout-toggle-snap" class="button subtle" type="button" aria-pressed="true">吸附：开</button>
+        </div>
+        <div id="mep-overlays" class="view-tabs" role="group" aria-label="吊顶与水电图层" hidden>
+          <button id="mep-toggle-ceilings" class="button subtle" type="button" aria-pressed="true">吊顶</button>
+          <button id="mep-toggle-water" class="button subtle" type="button" aria-pressed="true">给排水</button>
+          <button id="mep-toggle-elec" class="button subtle" type="button" aria-pressed="true">强弱电</button>
+          <button id="mep-toggle-light" class="button subtle" type="button" aria-pressed="true">照明</button>
+        </div>
+        <div id="mep-view-tabs" class="view-tabs" role="group" aria-label="机电视图切换" hidden>
+          <button id="tab-mep-2d" class="button subtle" type="button" aria-pressed="true">2D 吊顶水电</button>
+          <button id="tab-mep-3d" class="button subtle" type="button" aria-pressed="false">3D 机电综合</button>
+        </div>
+        <div id="production-view-tabs" class="view-tabs" role="group" aria-label="预览切换" hidden>
+          <button id="tab-live" class="button subtle" type="button" aria-pressed="true">实时画布</button>
+          <button id="tab-draft" class="button subtle" type="button" aria-pressed="false">CAD 草稿</button>
+          <button id="tab-check" class="button subtle" type="button" aria-pressed="false">净空检查图</button>
+        </div>
+      </div>
+    </div>
+    <div id="production-preview" class="production-preview">
+      <svg id="layout-canvas" xmlns="http://www.w3.org/2000/svg" tabindex="-1" aria-label="平面布置实时蓝图" hidden>
+        <g id="layout-base"></g>
+        <g id="layout-zones-overlay"></g>
+        <g id="layout-finish"></g>
+        <g id="layout-mep-ceilings"></g>
+        <g id="layout-door-zones"></g>
+        <g id="layout-clearances"></g>
+        <g id="layout-marks"></g>
+        <g id="layout-mep-pipes"></g>
+        <g id="layout-mep-points"></g>
+        <g id="layout-snap-guides" aria-hidden="true"></g>
+        <g id="layout-dims" aria-hidden="true"></g>
+        <g id="layout-water"></g>
+        <g id="layout-cursor" aria-hidden="true"></g>
+      </svg>
+      <div id="mep-3d-viewport" class="mep-3d-viewport" hidden>
+        <div id="mep-3d-canvas" class="mep-3d-canvas"></div>
+        <div id="reveal" class="reveal" aria-hidden="true" hidden><span id="reveal-name"></span><strong>装好以后</strong></div>
+        <div id="mep-3d-labels" class="mep-3d-labels" aria-hidden="true"></div>
+        <div id="mep-3d-progress" class="mep-3d-progress" hidden>
+          <div class="mep-3d-prog-head">
+            <span id="mep-3d-prog-text">正在求解三维机电管网…</span>
+            <strong id="mep-3d-prog-timer">0.0s</strong>
+          </div>
+          <div class="mep-3d-prog-track"><div id="mep-3d-prog-fill" class="mep-3d-prog-fill"></div></div>
+        </div>
+        <div id="mep-3d-hud" class="mep-3d-hud" role="toolbar" aria-label="三维视图控制">
+          <button id="mep3d-style-interior" class="button subtle" type="button" aria-pressed="true" title="家装实景模式（精细家具与地面材质）">实景</button>
+          <button id="mep3d-style-mep" class="button subtle" type="button" aria-pressed="false" title="机电透视模式（半透明家具与完整管网支吊架）">机电</button>
+          <button id="mep3d-night" class="button subtle" type="button" aria-pressed="false" title="切换日照 / 夜景暖光">夜景</button>
+          <button id="mep3d-walk" class="button subtle" type="button" aria-pressed="false" title="走进房间看（点地面走过去，拖动环视，点门开关）">漫游</button>
+          <span class="mep3d-sep" aria-hidden="true"></span>
+          <button id="mep3d-iso" class="button subtle" type="button" title="立体视角 (1)">立体</button>
+          <button id="mep3d-top" class="button subtle" type="button" title="俯视 (2)">俯视</button>
+          <button id="mep3d-fit" class="button subtle" type="button" title="适配全屋 (0)">全屋</button>
+          <span class="mep3d-sep" aria-hidden="true"></span>
+          <button id="mep3d-explode" class="button subtle" type="button" aria-pressed="false" title="抬升顶板、梁与吊顶查看吊顶内管线">顶面展开</button>
+          <button id="mep3d-next-issue" class="button subtle" type="button" title="定位下一个碰撞/核查问题 (])">定位问题</button>
+          <button id="mep3d-isolate" class="button subtle" type="button" aria-pressed="false" title="只看当前选中管线所属专业 (I)">只看所选</button>
+          <button id="mep3d-capture" class="button subtle" type="button" title="导出当前三维截图 PNG">截图</button>
+          <details id="mep3d-display-menu" class="mep3d-display-menu">
+            <summary class="button subtle">显示 ▾</summary>
+            <div class="mep3d-display-pop">
+              <label class="mep3d-range"><span>墙体高度 <output id="mep3d-wall-val">2.65m</output></span><input id="mep3d-wall-h" type="range" min="0" max="3.0" step="0.05" value="2.65"></label>
+              <label><input id="mep3d-opt-furn" type="checkbox" checked>家具模型</label>
+              <label><input id="mep3d-opt-dev" type="checkbox" checked>面板与灯具</label>
+              <label><input id="mep3d-opt-sup" type="checkbox" checked>支吊架与管卡</label>
+              <label><input id="mep3d-opt-ins" type="checkbox" checked>保温外包络</label>
+              <label><input id="mep3d-opt-roof" type="checkbox" checked>顶板/梁/降板</label>
+              <label><input id="mep3d-opt-xray" type="checkbox">透视楼板</label>
+              <label><input id="mep3d-opt-lbl" type="checkbox" checked>房间名称</label>
+            </div>
+          </details>
+        </div>
+      </div>
+      <div id="finish-bubble" class="finish-bubble" aria-hidden="true" hidden></div>
+      <div id="finish-card" class="finish-card" role="region" aria-label="点选的地方" hidden></div>
+      <div id="mep-toolbar" class="selection-toolbar layout-toolbar" hidden>
+        <div class="layout-toolbar-top">
+          <span id="mep-toolbar-label" class="layout-toolbar-label"></span>
+          <div class="selection-toolbar-actions" role="group" aria-label="所选点位操作">
+            <label class="mep-z-field"><span>标高</span><input id="mep-sel-z" type="number" min="-500" max="4000" step="50"><small>mm</small></label>
+            <button id="mep-remove" class="button danger tool" type="button">删除</button>
+          </div>
+        </div>
+        <div class="layout-precision-bar">
+          <label class="mep-use-field"><span>用途</span><input id="mep-sel-use" type="text" maxlength="40" placeholder="点位用途标注"></label>
+          <span class="precision-hint">拖点自动贴墙 · Alt 自由移</span>
+        </div>
+      </div>
+      <div id="mep-pipe-toolbar" class="selection-toolbar layout-toolbar" hidden>
+        <div class="layout-toolbar-top">
+          <span id="mep-pipe-label" class="layout-toolbar-label"></span>
+          <div class="selection-toolbar-actions" role="group" aria-label="所选管路操作">
+            <select id="mep-pipe-dn" class="mep-mini-select" aria-label="管径">
+              <option value="DN20">DN20</option>
+              <option value="DN25">DN25</option>
+              <option value="DN50">DN50</option>
+              <option value="DN75">DN75</option>
+              <option value="DN110">DN110</option>
+            </select>
+            <select id="mep-pipe-mount" class="mep-mini-select" aria-label="敷设方式">
+              <option value="ceiling">走顶</option>
+              <option value="wall">走墙</option>
+              <option value="floor">走地</option>
+            </select>
+            <label class="mep-z-field"><span>标高</span><input id="mep-pipe-z" type="number" min="-500" max="4000" step="50"><small>mm</small></label>
+            <button id="mep-pipe-remove" class="button danger tool" type="button">删除</button>
+          </div>
+        </div>
+        <div class="layout-precision-bar">
+          <label class="mep-use-field"><span>标注</span><input id="mep-pipe-text" type="text" maxlength="40" placeholder="管路标注"></label>
+          <span class="precision-hint">拖拐点改走向 · 点中点「＋」加弯</span>
+        </div>
+      </div>
+      <div id="layout-toolbar" class="selection-toolbar layout-toolbar" hidden>
+        <div class="layout-toolbar-top">
+          <span id="layout-toolbar-label" class="layout-toolbar-label"></span>
+          <div class="selection-toolbar-actions" role="group" aria-label="所选布置操作">
+            <button id="layout-rotate" class="button tool" type="button" hidden>旋转 90°</button>
+            <button id="layout-snap-wall" class="button tool" type="button" hidden>贴近墙面</button>
+            <button id="layout-center-wall" class="button tool" type="button" hidden>居墙中</button>
+            <button id="layout-toggle-tall" class="button tool" type="button" hidden>到顶</button>
+            <button id="layout-flip-hinge" class="button tool" type="button" hidden>翻铰链</button>
+            <button id="layout-flip-open" class="button tool" type="button" hidden>翻开向</button>
+            <button id="layout-remove" class="button danger tool" type="button" hidden>删除</button>
+          </div>
+        </div>
+        <div id="layout-precision-bar" class="layout-precision-bar" hidden>
+          <label><span>宽</span><input id="layout-sel-w" type="number" min="200" max="5000" step="50"></label>
+          <label><span>深</span><input id="layout-sel-d" type="number" min="200" max="4000" step="50"></label>
+          <label><span>X</span><input id="layout-sel-x" type="number" step="10"></label>
+          <label><span>Y</span><input id="layout-sel-y" type="number" step="10"></label>
+          <span class="precision-hint">方向键 50mm · Shift 10mm · 拖按 Alt 关吸附</span>
+        </div>
+      </div>
+      <div id="layout-hud" class="view-bottom" hidden>
+        <div class="survey-readout">
+          <div class="scale" aria-label="图面比例尺">
+            <div id="layout-scale-line" class="scale-line" aria-hidden="true"></div>
+            <output id="layout-scale-distance" aria-live="off">—</output>
+          </div>
+          <div id="layout-coordinates" class="coordinates" role="group" aria-label="光标坐标（毫米）" hidden>
+            <span>X <output id="layout-cursor-x" aria-live="off">—</output></span>
+            <span>Y <output id="layout-cursor-y" aria-live="off">—</output></span>
+          </div>
+        </div>
+        <div class="zoom" role="group" aria-label="画布缩放">
+          <button id="layout-focus-room" class="fit-button" type="button" title="聚焦当前区域" hidden>聚焦本区</button>
+          <button id="layout-fit" class="fit-button" type="button" title="缩放到全图">全图</button>
+          <button id="layout-minus" type="button" aria-label="缩小">−</button>
+          <output id="layout-zoomlevel">100%</output>
+          <button id="layout-plus" type="button" aria-label="放大">＋</button>
+        </div>
+      </div>
+      <p id="production-empty" class="muted"></p>
+      <div id="sheet-viewer" hidden>
+        <div id="sheet-nav" class="sheet-nav" role="group" aria-label="翻看图纸" hidden>
+          <button id="sheet-back" type="button" class="button subtle">← 全部图纸</button>
+          <button id="sheet-prev" type="button" class="button subtle" aria-label="上一张">‹</button>
+          <button id="sheet-next" type="button" class="button subtle" aria-label="下一张">›</button>
+        </div>
+        <img id="production-preview-image" alt="平面布置草稿预览" draggable="false" hidden>
+        <div class="sheet-zoom" role="group" aria-label="图纸缩放">
+          <button id="sheet-fit" type="button" class="button subtle">全图</button>
+          <button id="sheet-minus" type="button" class="button subtle" aria-label="缩小图纸">−</button>
+          <output id="sheet-scale">100%</output>
+          <button id="sheet-plus" type="button" class="button subtle" aria-label="放大图纸">＋</button>
+        </div>
+      </div>
+      <div id="sheet-table" class="sheet-table" aria-label="整套施工图" hidden></div>
+    </div>
+    <details id="production-checks" class="production-checks" hidden>
+      <summary id="production-checks-title">布置检查清单</summary>
+      <pre id="production-report"></pre>
+    </details>
+  </section>
+  <aside id="quote" class="panel quote" aria-label="硬装报价" hidden>
+    <div class="quote-head">
+      <div><h2>硬装报价</h2><output id="quote-total" aria-live="polite"></output></div>
+      <button id="quote-floor" class="button tool" type="button" title="复式、跃层：把另一层的平面也算进来" hidden>＋ 加一层</button>
+      <button id="quote-close" class="button tool" type="button">收起</button>
+    </div>
+    <div id="quote-body" class="quote-body" tabindex="0" aria-label="报价明细"></div>
+    <div class="quote-foot"><button id="quote-export" class="button primary" type="button" disabled>导出报价单（Excel）</button></div>
+  </aside>
+  <aside class="right" aria-label="构件详情与图面操作">
+    <input id="file" type="file" accept=".dxf,.juyuan,.atlas,.dwg" hidden>
+    <div id="action-dock" class="action-dock" aria-label="图面操作" hidden>
+      <div id="drawing-tools" class="review-tools" role="group" aria-label="图面工具">
+        <div class="tool-group">
+          <button id="region" class="button tool" type="button" aria-pressed="false" disabled>框选范围</button>
+          <button id="add" class="button tool add-tool" type="button" aria-pressed="false" disabled>＋ 补画</button>
+        </div>
+        <div class="tool-group">
+          <button id="snap-toggle" class="button tool" type="button" aria-pressed="true" disabled>吸附：开</button>
+          <button id="undo-geometry" class="button tool" type="button" title="Cmd/Ctrl+Z" disabled>撤销</button>
+        </div>
+      </div>
+      <div id="review-views" class="review-tools wall-views" role="group" aria-label="原图识别视图" hidden>
+        <button id="review-plan" class="button tool" type="button" aria-pressed="true" title="拆改之后的房间，在这里改名、改面积">拆改后</button>
+        <button id="review-original" class="button tool" type="button" aria-pressed="false" title="原图认出来的房间，认错了在这里改">原图</button>
+      </div>
+      <div id="sketch-actions" class="review-tools sketch-actions" role="group" aria-label="补画操作" hidden>
+        <span id="sketch-mode" aria-live="polite"></span>
+        <button id="sketch-back" class="button subtle" type="button" title="Backspace 或 Cmd/Ctrl+Z">退回一点</button>
+        <button id="sketch-cancel" class="button subtle" type="button">取消</button>
+      </div>
+      <div class="dock-tools">
+        <details id="file-actions" class="file-actions">
+          <summary class="button">文件</summary>
+          <div class="file-menu">
+            <details id="sheet-settings" class="sheet-settings">
+              <summary>图面设置</summary>
+              <div id="drawing-choices" class="selectors"></div>
+            </details>
+            <details id="diagnostics" class="diagnostics" hidden>
+              <summary>图面诊断</summary>
+              <ul id="warnings"></ul>
+            </details>
+            <button id="project-list" class="button tool" type="button">全部项目</button>
+            <button id="project-export" class="button tool" type="button">导出项目文件（换电脑用）</button>
+            <label class="menu-check"><input id="expert-toggle" type="checkbox">显示识别引擎与 AI 训练</label>
+            <div id="review-exports">
+              <button id="save-corrections" class="button tool" type="button" hidden>导出修正 JSON</button>
+              <button id="load-corrections" class="button tool" type="button" disabled>读取修正</button>
+              <button id="save-corrections-copy" class="button tool" type="button" hidden>再次导出修正</button>
+              <button id="dxf-export" class="button tool" type="button" disabled>导出 DXF</button>
+              <input id="corrections" type="file" accept=".json,application/json" hidden>
+            </div>
+            <div id="wall-exports" hidden>
+              <button id="wall-save" class="button tool" type="button" hidden>导出拆改草案</button>
+              <button id="wall-read" class="button tool" type="button">读取草案</button>
+              <button id="wall-save-copy" class="button tool" type="button" hidden>再次导出草案</button>
+              <input id="wall-file" type="file" accept=".json,application/json" hidden>
+            </div>
+          </div>
+        </details>
+      </div>
+    </div>
+    <section id="production-controls" class="panel production-controls" hidden aria-label="出图设置">
+      <div id="layout-controls" class="production-fields" hidden>
+        <div id="layout-active-card" class="layout-active-card">
+          <div class="layout-active-head">
+            <strong id="layout-active-title">全屋总览</strong>
+          </div>
+          <span id="layout-active-meta" class="count"></span>
+          <div id="layout-active-rename-row" class="layout-rename-row" hidden>
+            <input id="layout-room-rename" type="text" maxlength="40" placeholder="修改当前房名（如：主卧、书房）" autocomplete="off">
+          </div>
+          <div id="layout-overview-actions" class="layout-actions" hidden>
+            <button id="layout-citron-all" class="button tool" type="button" title="按当前户型换一套全屋布置方案">换一套方案</button>
+          </div>
+          <div id="layout-room-actions" class="layout-actions layout-actions-3" hidden>
+            <button id="layout-citron-room" class="button tool" type="button" title="自动为本区排布家具" hidden>自动排本区</button>
+            <button id="layout-citron-variant" class="button tool" type="button" title="为本区生成另一套排布方案" hidden>换个方案</button>
+            <button id="layout-citron-complete" class="button tool" type="button" title="保留已手动放置的家具，自动补全其余空间" hidden>补全余位</button>
+            <button id="layout-clear-room" class="button danger tool" type="button" hidden>清空</button>
+          </div>
+        </div>
+        <div id="layout-quick-section" class="layout-quick-section" hidden>
+          <div class="layout-section-label">推荐快捷添加（点选后在图上放置）</div>
+          <div id="layout-quick-chips" class="quick-chips"></div>
+        </div>
+        <div class="layout-actions layout-actions-3">
+          <button id="layout-furniture" class="button" type="button" aria-pressed="false">放家具</button>
+          <button id="layout-door" class="button" type="button" aria-pressed="false">设门向</button>
+          <button id="layout-room" class="button" type="button" aria-pressed="false">标房名</button>
+        </div>
+        <fieldset id="layout-author" class="production-fields" aria-label="布置工具" hidden>
+          <div id="layout-room-fields" class="production-fields" hidden>
+            <div id="layout-room-uses"></div>
+            <label class="field">房名<input id="layout-name" type="text" maxlength="80" autocomplete="off"></label>
+          </div>
+          <div id="layout-furniture-fields" class="production-fields" hidden>
+            <label class="field">家具与洁具<select id="layout-type"></select></label>
+            <label class="field">素材库图块<select id="layout-piece"><option value="">自动按尺寸匹配</option></select></label>
+            <div class="layout-actions">
+              <label class="field">宽（mm）<input id="layout-width" type="number" min="1" max="50000" step="1"></label>
+              <label class="field">深（mm）<input id="layout-depth" type="number" min="1" max="50000" step="1"></label>
+            </div>
+            <label class="field">背面朝向（放置时可按 R 旋转）<select id="layout-back">
+              <option value="N">图面上方 (N)</option><option value="E">图面右方 (E)</option>
+              <option value="S">图面下方 (S)</option><option value="W">图面左方 (W)</option>
+            </select></label>
+            <label class="production-confirm"><input id="layout-tall" type="checkbox">到顶柜（吊顶/灯具/插座避让）</label>
+            <label class="field">自定义标注（选填）<input id="layout-label" type="text" maxlength="40" placeholder="如：定制衣柜、玄关鞋柜"></label>
+          </div>
+          <div id="layout-door-fields" class="production-fields" hidden>
+            <label class="field">门类型<select id="layout-door-type">
+              <option value="swing">平开门</option>
+              <option value="slide">推拉门</option>
+              <option value="none">无门洞（开敞）</option>
+            </select></label>
+            <div id="layout-door-swing-fields" class="layout-actions">
+              <label class="field">铰链端<select id="layout-door-hinge">
+                <option value="W">左端 (W)</option><option value="E">右端 (E)</option>
+                <option value="N">上端 (N)</option><option value="S">下端 (S)</option>
+              </select></label>
+              <label class="field">开启方向<select id="layout-door-open">
+                <option value="N">朝上 (N)</option><option value="S">朝下 (S)</option>
+                <option value="E">朝右 (E)</option><option value="W">朝左 (W)</option>
+              </select></label>
+            </div>
+            <label class="field">门名标注（选填）<input id="layout-door-label" type="text" maxlength="40" placeholder="如：入户门、口袋门"></label>
+          </div>
+          <p id="layout-hint" class="muted"></p>
+        </fieldset>
+        <div id="layout-live-issues-box" class="layout-issues-box">
+          <div class="layout-section-label">实时校验</div>
+          <ul id="layout-live-issues" class="live-issues"></ul>
+        </div>
+        <button id="layout-fix-all" class="button" type="button" hidden>自动修正冲突</button>
+        <button id="layout-confirm-room" class="button tool" type="button">逐间核对 →</button>
+        <details class="production-files">
+          <summary>空调方案与导出</summary>
+          <div class="production-fields">
+            <label class="field">空调方案<select id="layout-hvac">
+              <option value="unknown">待核（暂不放挂机插座）</option>
+              <option value="split">分体挂机</option>
+              <option value="central">中央空调 / 风管机</option>
+              <option value="none">不设空调</option>
+            </select></label>
+            <button id="layout-build" class="button tool" type="button">生成 CAD 布置草稿（DXF）</button>
+            <button id="layout-run-check" class="button tool" type="button" hidden>运行后端净空检查图</button>
+            <input id="layout-spec-file" type="file" accept=".json,application/json" hidden>
+            <button id="layout-pick-spec" class="button tool" type="button">载入布置规格 JSON</button>
+            <span id="layout-spec-name" class="muted" hidden></span>
+            <button id="layout-download-spec" class="button tool" type="button" hidden>保存可编辑布置 JSON</button>
+            <button id="layout-download-base" class="button tool" type="button">导出拆改底图 DXF</button>
+            <button id="layout-download-draft" class="button tool" type="button" hidden>导出布置稿 DXF</button>
+            <button id="layout-download-record" class="button tool" type="button" hidden>导出待核对数据 JSON</button>
+          </div>
+        </details>
+      </div>
+      <div id="finish-controls" class="production-fields finish-controls" hidden>
+        <strong id="finish-title">材料</strong>
+        <p id="finish-hint" class="muted"></p>
+        <div id="finish-dock" class="finish-dock" role="toolbar" aria-label="材料" hidden></div>
+        <div id="finish-level" hidden></div>
+      </div>
+      <div id="shots-controls" class="production-fields finish-controls" aria-label="全景图" hidden></div>
+      <div id="mep-controls" class="production-fields" hidden>
+        <div id="mep-active-card" class="layout-active-card">
+          <div class="layout-active-head">
+            <div class="layout-active-title-row">
+              <strong id="mep-active-title">吊顶与水电总览</strong>
+            </div>
+            <span id="mep-active-meta" class="count"></span>
+          </div>
+          <p id="mep-plan-legend" class="mep-plan-legend" hidden></p>
+          <div id="mep-global-heights" class="mep-height-grid">
+            <label class="field">层高 (m)<input id="mep-slab-h" type="number" min="2.5" max="4.2" step="0.05" value="2.95"></label>
+            <label class="field">卫浴降板 (m)<input id="mep-bath-drop" type="number" min="0" max="0.45" step="0.05" value="0.25"></label>
+          </div>
+          <div id="mep-room-ceiling" class="layout-actions" hidden>
+            <label class="field">吊顶形式<select id="mep-ceil-kind">
+              <option value="full">平顶</option>
+              <option value="band">边吊</option>
+              <option value="open">原顶（无吊顶）</option>
+            </select></label>
+            <label class="field">吊顶标高 (m)<input id="mep-ceil-level" type="number" min="2.0" max="3.8" step="0.05"></label>
+          </div>
+          <div id="mep-card-actions" class="layout-actions">
+            <button id="mep-rederive" class="button tool" type="button" title="按当前平面布置重新自动推导全屋吊顶与水电点位">重新推导点位</button>
+          </div>
+        </div>
+        <button id="mep-solve-btn" class="button" type="button">生成三维机电综合模型 →</button>
+        <div id="mep-3d-summary" class="mep-summary-card" hidden>
+          <div class="layout-active-head">
+            <strong>管线核查与工程量</strong>
+            <span id="mep-3d-status" class="count"></span>
+          </div>
+          <div id="mep-3d-metrics" class="mep-summary-grid"></div>
+          <div class="mep3d-tabs" role="tablist" aria-label="三维核查面板">
+            <button id="mep3d-tab-inspect" class="button subtle" type="button" aria-pressed="true">构件</button>
+            <button id="mep3d-tab-qty" class="button subtle" type="button" aria-pressed="false">工程量</button>
+            <button id="mep3d-tab-issues" class="button subtle" type="button" aria-pressed="false">核查 <span id="mep3d-issues-badge">0</span></button>
+          </div>
+          <div id="mep3d-pane-inspect" class="mep3d-pane">
+            <div id="mep3d-detail" class="mep3d-detail">
+              <p class="muted">在左侧三维画布点击任意管线、插座、网口、灯具、设备或梁柱，即可查看外径、保温、标高与规范依据。</p>
+            </div>
+            <button id="mep3d-jump-2d" class="button tool" type="button" hidden>在 2D 中定位并编辑此点位</button>
+          </div>
+          <div id="mep3d-pane-qty" class="mep3d-pane" hidden>
+            <span class="muted">点选管线，在三维图中查看走向</span>
+            <ul id="mep-3d-quantities" class="mep-qty-list"></ul>
+            <span class="muted">导线用量</span>
+            <ul id="mep-3d-wires" class="mep-qty-list"></ul>
+            <div class="layout-actions">
+              <button id="mep-dl-csv" class="button tool" type="button">导出工程量 CSV</button>
+              <button id="mep-dl-html" class="button tool" type="button">导出离线 3D</button>
+            </div>
+            <button id="mep-dl-case" class="button tool" type="button">导出三维数据（JSON）</button>
+          </div>
+          <div id="mep3d-pane-issues" class="mep3d-pane" hidden>
+            <ul id="mep-3d-issue-list" class="mep3d-issue-list"></ul>
+          </div>
+        </div>
+        <div id="mep-quick-section" class="layout-quick-section">
+          <div class="layout-section-label">加点位（先选，再点图上的位置；已有的点可以直接拖）</div>
+          <div id="mep-quick-chips" class="quick-chips"></div>
+        </div>
+        <details id="mep-water-box" class="production-files">
+          <summary>水管走向与水源位置</summary>
+        <div id="mep-water-section" class="layout-quick-section">
+          <div class="layout-section-label">厨卫的冷热水和排水已自动画好，需要时在这里指定</div>
+          <label class="field">给水敷设方式<select id="mep-water-mode">
+            <option value="ceiling">全屋走顶（推荐）</option>
+            <option value="wet-ceiling">厨卫走顶·干区走地</option>
+            <option value="custom-only">自定义管路优先</option>
+          </select></label>
+          <div class="layout-actions layout-actions-3">
+            <button id="mep-pick-inlet" class="button tool" type="button" aria-pressed="false" title="在图上点击指定入户总进水口位置">指定总水口</button>
+            <button id="mep-pick-heater" class="button tool" type="button" aria-pressed="false" title="在图上点击指定燃气热水器与热源位置">指定热水器</button>
+            <button id="mep-pick-riser" class="button tool" type="button" aria-pressed="false" title="在图上点击指定厨卫排水立管位置">指定立管</button>
+          </div>
+          <div class="layout-actions layout-actions-3">
+            <button id="mep-draw-cold" class="button tool" type="button" aria-pressed="false" title="手动逐点绘制指定冷水管走向">画冷水管</button>
+            <button id="mep-draw-hot" class="button tool" type="button" aria-pressed="false" title="手动逐点绘制指定热水管走向">画热水管</button>
+            <button id="mep-draw-drain" class="button tool" type="button" aria-pressed="false" title="手动逐点绘制指定排水管走向">画排水管</button>
+          </div>
+          <div id="mep-draw-bar" class="layout-actions" hidden>
+            <button id="mep-draw-finish" class="button primary tool" type="button">完成当前管路 (Enter)</button>
+            <button id="mep-draw-cancel" class="button tool" type="button">取消</button>
+          </div>
+          <button id="mep-reset-water" class="button tool" type="button" hidden>恢复自动厨卫管路</button>
+        </div>
+        </details>
+      </div>
+      <div id="construction-controls" class="production-fields" hidden>
+        <input id="construction-dxf-file" type="file" accept=".dxf" hidden>
+        <input id="construction-record-file" type="file" accept=".json,application/json" hidden>
+        <div id="construction-progress" class="set-progress" hidden>
+          <div class="set-progress-head"><strong id="construction-progress-text">正在生成施工图…</strong><span id="construction-progress-count"></span></div>
+          <div class="mep-3d-prog-track"><div id="construction-progress-fill" class="mep-3d-prog-fill"></div></div>
+        </div>
+        <div id="construction-result" class="sheet-side" hidden>
+          <strong id="sheet-side-title"></strong>
+          <button id="sheet-change" class="button" type="button" hidden></button>
+          <span id="construction-todo-title" class="muted"></span>
+          <div id="construction-todo"></div>
+          <details class="production-files">
+            <summary>压缩包里有什么</summary>
+            <ul id="construction-files" class="construction-files"></ul>
+            <pre id="construction-audit"></pre>
+          </details>
+        </div>
+        <p class="field" id="construction-scope"></p>
+        <div id="construction-approval" class="production-fields">
+          <strong>生成前请核对左侧平面图</strong>
+          <ul class="confirm-list"><li>家具布置</li><li>房间名称</li><li>洁具位置</li></ul>
+          <label class="field">确认人<input id="construction-by" type="text" maxlength="80" placeholder="写在施工图记录里的核对人"></label>
+          <label class="field">确认依据<input id="construction-basis" type="text" maxlength="300"></label>
+        </div>
+        <details class="production-files">
+          <summary>出图选项（面积图、冷热水图）</summary>
+          <div class="production-fields">
+            <label class="production-confirm"><input id="construction-area-enable" type="checkbox" checked>附带独立面积周长图（g_area.dxf）</label>
+            <label class="production-confirm"><input id="construction-water-enable" type="checkbox">同时生成第 10 张冷热水图与给水工程量表</label>
+            <div id="construction-water-fields" class="production-fields" hidden>
+              <div class="layout-actions">
+                <button id="water-pick-inlet" class="button tool" type="button" aria-pressed="false">图上点选总阀</button>
+                <button id="water-pick-heater" class="button tool" type="button" aria-pressed="false">图上点选热水器</button>
+              </div>
+              <div class="layout-actions">
+                <label class="field">总阀 X<input id="water-inlet-x" type="number" step="1" placeholder="量房坐标"></label>
+                <label class="field">总阀 Y<input id="water-inlet-y" type="number" step="1" placeholder="量房坐标"></label>
+              </div>
+              <div class="layout-actions">
+                <label class="field">热水器 X<input id="water-heater-x" type="number" step="1" placeholder="量房坐标"></label>
+                <label class="field">热水器 Y<input id="water-heater-y" type="number" step="1" placeholder="量房坐标"></label>
+              </div>
+              <label class="field">热水器靠墙方向<select id="water-heater-side">
+                <option value="S">靠下墙 (S)</option><option value="N">靠上墙 (N)</option>
+                <option value="E">靠右墙 (E)</option><option value="W">靠左墙 (W)</option>
+              </select></label>
+              <p id="water-hint" class="muted"></p>
+            </div>
+          </div>
+        </details>
+        <details class="production-files">
+          <summary>改用在 CAD 里修改过的布置稿</summary>
+          <div class="production-fields">
+            <p id="construction-source" class="muted"></p>
+            <button id="construction-pick-dxf" class="button" type="button">载入布置稿 DXF</button>
+            <button id="construction-pick-record" class="button" type="button">载入核对数据 JSON</button>
+            <button id="construction-rebuild" class="button tool" type="button" hidden>从布置稿重建核对数据</button>
+            <button id="construction-run-check" class="button tool" type="button" hidden>检查布置稿通行净空</button>
+            <button id="construction-use-draft" class="button tool" type="button" hidden>改回本次布置稿</button>
+          </div>
+        </details>
+      </div>
+    </section>
+    <div id="inspector" class="inspector" aria-label="构件详情"></div>
+    <div id="next-action-slot" class="next-action-slot" hidden>
+      <button id="next-action" class="button primary" type="button"></button>
+    </div>
+    <div id="next-bar" class="next-bar" hidden>
+      <p id="next-hint" class="next-hint" hidden></p>
+      <div class="next-buttons">
+        <button id="prev-step" class="button tool" type="button">← 上一步</button>
+        <button id="next-step" class="button primary" type="button">下一步</button>
+      </div>
+    </div>
+  </aside>
+  <div id="auto-caption" class="auto-caption" role="status" hidden><span id="auto-text"></span><button id="auto-stop" type="button" class="button">停在这里</button></div>
+</main>
+<aside id="ai-trainer-drawer" class="ai-drawer" aria-label="AI 循环调教面板" hidden>
+  <div class="ai-drawer-head">
+    <strong>AI 循环调教台</strong>
+    <button id="ai-drawer-close" class="button tool ai-mini-btn" type="button" aria-label="关闭面板">✕</button>
+  </div>
+  <div class="ai-drawer-body">
+    <section class="ai-card">
+      <div class="ai-card-head">
+        <span>待调教队列</span>
+        <strong id="ai-queue-count" class="count">空</strong>
+      </div>
+      <div id="ai-queue-drop" class="ai-dropzone">
+        <input id="ai-batch-files" type="file" accept=".dxf" multiple hidden>
+        <button id="ai-batch-add" class="button" type="button">＋ 批量选入多张 DXF</button>
+        <small>或直接把多张 DXF 拖进这里</small>
+      </div>
+      <div id="ai-queue-list" class="ai-scroll-list"></div>
+      <div class="ai-btn-row">
+        <button id="ai-finish-next" class="button primary flex-1" type="button" disabled>✓ 存为教材并后台训练</button>
+      </div>
+      <div class="ai-btn-row">
+        <button id="ai-queue-skip" class="button tool flex-1" type="button">跳过此图</button>
+        <button id="ai-queue-clear" class="button tool flex-1" type="button">清空队列</button>
+      </div>
+    </section>
+
+    <section class="ai-card">
+      <div class="ai-card-head">
+        <span>后台训练与策略</span>
+      </div>
+      <label class="ai-chk"><input id="ai-auto-train" type="checkbox" checked>存为教材后自动后台训练</label>
+      <div class="ai-form-grid">
+        <label class="ai-field">调教偏好
+          <select id="ai-preset">
+            <option value="balanced">均衡强化</option>
+            <option value="wall_recall">防漏墙加强</option>
+            <option value="human_focus">狂刷我的修正集</option>
+          </select>
+        </label>
+        <label class="ai-field">训练轮数
+          <select id="ai-epochs">
+            <option value="6">快速 6 轮 (~2分)</option>
+            <option value="8" selected>标准 8 轮 (~3分)</option>
+            <option value="12">深度 12 轮 (~4.5分)</option>
+          </select>
+        </label>
+      </div>
+      <div class="ai-progress-box">
+        <div id="ai-train-status" class="ai-status-line">后台空闲</div>
+        <div class="ai-bar"><div id="ai-train-bar-fill" class="ai-bar-fill"></div></div>
+        <div id="ai-train-metrics" class="ai-metrics-line"></div>
+      </div>
+      <div class="ai-btn-row">
+        <button id="ai-train-start" class="button flex-1" type="button">立即手动训练</button>
+        <button id="ai-train-stop" class="button danger" type="button" hidden>停止训练</button>
+      </div>
+    </section>
+
+    <section class="ai-card">
+      <div class="ai-card-head">
+        <span>模型版本（可随时回滚）</span>
+      </div>
+      <div id="ai-models-list" class="ai-scroll-list"></div>
+    </section>
+
+    <section class="ai-card">
+      <div class="ai-card-head">
+        <span>已入库人工教材</span>
+        <strong id="ai-samples-count" class="count">0</strong>
+      </div>
+      <div id="ai-samples-list" class="ai-scroll-list"></div>
+    </section>
+  </div>
+</aside>
+<footer class="status">
+  <span id="status" role="status" aria-live="polite"></span>
+  <span class="status-end"><button id="show-open" type="button" title="只留图面，给客户看（F）">展示</button><button id="keys-open" type="button" title="键盘和鼠标（?）">快捷键</button></span>
+</footer>
+<div id="keys" class="keys" role="dialog" aria-label="键盘和鼠标" hidden>
+  <dl>
+    <dt>滚轮</dt><dd>缩放</dd><dt>按住滚轮</dt><dd>平移</dd><dt>双击滚轮</dt><dd>看全图</dd>
+    <dt>1 – 8</dt><dd>切换图层</dd><dt>⌘ / Ctrl Z</dt><dd>撤销这一层</dd><dt>F</dt><dd>只留图面，给客户看</dd>
+    <dt>方向键</dt><dd>家具移 50，按住 Shift 移 10</dd><dt>R</dt><dd>家具转 90°</dd><dt>按住 Alt 拖</dt><dd>暂不吸附</dd>
+    <dt>← →</dt><dd>翻看图纸</dd><dt>Esc</dt><dd>放下、退出</dd>
+  </dl>
+</div>
+</body>
+</html>

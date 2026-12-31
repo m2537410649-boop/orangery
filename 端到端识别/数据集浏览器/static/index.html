@@ -1,0 +1,1143 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>CAD &amp; 酷家乐数据集透明浏览器 · 验货台</title>
+<style>
+  :root {
+    --bg: #0c1522;
+    --panel: #111d2e;
+    --panel2: #162438;
+    --border: #22354f;
+    --text: #e6f0fb;
+    --muted: #8aa0bc;
+    --accent: #4aa8ff;
+    --danger: #ff5c6c;
+    --warn: #ffb84d;
+    --good: #3dd68c;
+    --canvas-bg: #0a121d;
+    --grid: rgba(120, 160, 210, 0.08);
+    --grid-major: rgba(120, 160, 210, 0.16);
+  }
+  body.theme-cad {
+    --bg: #0a0a0c;
+    --panel: #121216;
+    --panel2: #1a1a20;
+    --border: #2a2a33;
+    --text: #f0f0f5;
+    --muted: #8d8d9b;
+    --canvas-bg: #000000;
+    --grid: rgba(255, 255, 255, 0.06);
+    --grid-major: rgba(255, 255, 255, 0.13);
+  }
+  body.theme-light {
+    --bg: #eef2f7;
+    --panel: #ffffff;
+    --panel2: #f5f8fc;
+    --border: #d5dfec;
+    --text: #162436;
+    --muted: #5a6f87;
+    --accent: #1a73e8;
+    --danger: #d93025;
+    --warn: #d97706;
+    --good: #16a34a;
+    --canvas-bg: #fbfcfe;
+    --grid: rgba(25, 60, 110, 0.06);
+    --grid-major: rgba(25, 60, 110, 0.13);
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; height: 100%; overflow: hidden;
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+    font-size: 13px;
+  }
+  .app { display: flex; flex-direction: column; height: 100vh; }
+
+  .topbar {
+    height: 50px; padding: 0 14px;
+    background: var(--panel); border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 10px; flex-shrink: 0;
+  }
+  .brand { font-weight: 700; font-size: 14px; display: flex; align-items: center; gap: 7px; white-space: nowrap; }
+  .brand-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+  select, button {
+    background: var(--panel2); color: var(--text);
+    border: 1px solid var(--border); border-radius: 6px;
+    padding: 5px 10px; font-size: 12.5px; cursor: pointer;
+    transition: background .15s, border-color .15s;
+  }
+  select:hover, button:hover { border-color: var(--accent); }
+  button:disabled { opacity: 0.4; cursor: not-allowed; }
+  button.active { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; }
+  button.danger { border-color: rgba(255,92,108,.5); color: var(--danger); }
+  button.danger:hover, button.danger.active { background: var(--danger); color: #fff; border-color: var(--danger); }
+  button.good { border-color: rgba(61,214,140,.5); color: var(--good); }
+  button.good:hover { background: var(--good); color: #062112; border-color: var(--good); }
+
+  .seg { display: inline-flex; background: var(--bg); padding: 2px; border-radius: 8px; border: 1px solid var(--border); gap: 2px; }
+  .seg button { border: none; background: transparent; padding: 4px 10px; border-radius: 6px; }
+  .seg button.active { background: var(--accent); color: #fff; }
+  .spacer { flex: 1; }
+
+  .main { display: flex; flex: 1; min-height: 0; }
+  .left {
+    width: 284px; background: var(--panel); border-right: 1px solid var(--border);
+    display: flex; flex-direction: column; flex-shrink: 0;
+  }
+  .left-head { padding: 10px; border-bottom: 1px solid var(--border); }
+  .pills { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 8px; }
+  .pill {
+    font-size: 11.5px; padding: 3px 7px; border-radius: 99px;
+    border: 1px solid var(--border); background: var(--panel2); cursor: pointer;
+    display: inline-flex; align-items: center; gap: 4px; color: var(--muted);
+  }
+  .pill.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .pill .cnt { font-weight: 700; }
+  .batch-row { display: flex; gap: 6px; }
+  .batch-row button { flex: 1; font-size: 11.5px; padding: 4px 6px; }
+
+  .list { flex: 1; overflow-y: auto; padding: 6px; }
+  .item {
+    padding: 7px 9px; border-radius: 7px; border: 1px solid transparent;
+    cursor: pointer; margin-bottom: 4px; display: flex; flex-direction: column; gap: 3px;
+    background: var(--panel2);
+  }
+  .item:hover { border-color: var(--accent); }
+  .item.selected { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+  .item.excluded { opacity: 0.45; }
+  .item.excluded .item-title { text-decoration: line-through; }
+  .item-top { display: flex; align-items: center; gap: 6px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .dot.good { background: var(--good); }
+  .dot.warn { background: var(--warn); }
+  .dot.bad { background: var(--danger); }
+  .item-title { font-weight: 600; font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tag { font-size: 10.5px; padding: 1px 5px; border-radius: 4px; background: rgba(255,92,108,.18); color: var(--danger); font-weight: 600; flex-shrink: 0; }
+  .tag.res { background: rgba(61,214,140,.16); color: var(--good); }
+  .tag.ex { background: rgba(150,160,180,.2); color: var(--muted); }
+  .item-sub { font-size: 11px; color: var(--muted); display: flex; gap: 8px; flex-wrap: wrap; }
+  .pager {
+    padding: 7px 10px; border-top: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; font-size: 11.5px; color: var(--muted);
+  }
+
+  .stage { flex: 1; position: relative; background: var(--canvas-bg); overflow: hidden; }
+  canvas { display: block; width: 100%; height: 100%; cursor: grab; }
+  canvas:active { cursor: grabbing; }
+
+  .rplan-stage {
+    position: absolute; inset: 52px 16px 46px 16px;
+    display: none; gap: 18px; align-items: center; justify-content: center;
+  }
+  .rplan-pane {
+    flex: 1; max-width: 480px; height: 100%; max-height: 520px;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  .rplan-pane-head {
+    padding: 8px 12px; border-bottom: 1px solid var(--border);
+    font-size: 12px; font-weight: 600; color: var(--muted);
+  }
+  .rplan-pane img {
+    flex: 1; width: 100%; height: 100%; object-fit: contain; padding: 12px;
+    image-rendering: pixelated; background: #1a2433;
+  }
+
+  .hud-top {
+    position: absolute; top: 10px; left: 12px; right: 12px;
+    display: flex; align-items: center; gap: 8px; pointer-events: none; z-index: 5;
+  }
+  .hud-badge {
+    pointer-events: auto;
+    background: rgba(12, 21, 34, 0.86); backdrop-filter: blur(8px);
+    border: 1px solid var(--border); border-radius: 7px; padding: 5px 10px;
+    font-size: 12px; color: var(--text); display: inline-flex; align-items: center; gap: 8px;
+  }
+  body.theme-light .hud-badge { background: rgba(255, 255, 255, 0.92); }
+  .hud-bottom {
+    position: absolute; bottom: 10px; left: 12px; right: 12px;
+    display: flex; align-items: center; justify-content: space-between; pointer-events: none; z-index: 5;
+  }
+  .tooltip {
+    position: absolute; pointer-events: none; z-index: 20;
+    background: rgba(10, 17, 28, 0.95); color: #eef5ff;
+    border: 1px solid var(--accent); border-radius: 7px;
+    padding: 7px 10px; font-size: 12px; line-height: 1.5;
+    box-shadow: 0 8px 24px rgba(0,0,0,.4); max-width: 280px; display: none;
+  }
+
+  .right {
+    width: 290px; background: var(--panel); border-left: 1px solid var(--border);
+    overflow-y: auto; padding: 12px; flex-shrink: 0; display: flex; flex-direction: column; gap: 12px;
+  }
+  .card { background: var(--panel2); border: 1px solid var(--border); border-radius: 8px; padding: 10px; }
+  .card h4 { margin: 0 0 8px 0; font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; }
+  .kv { display: flex; justify-content: space-between; padding: 3px 0; font-size: 12px; }
+  .kv .k { color: var(--muted); }
+  .kv .v { font-weight: 600; }
+  .bar { height: 7px; border-radius: 99px; background: var(--bg); overflow: hidden; margin-top: 4px; }
+  .bar-fill { height: 100%; border-radius: 99px; transition: width .2s; }
+  .chk-row { display: flex; align-items: center; gap: 7px; margin: 5px 0; font-size: 12.5px; cursor: pointer; }
+  .chk-row input { cursor: pointer; }
+  .slider-row { margin-top: 8px; }
+  .slider-row label { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
+  .slider-row input[type="range"] { width: 100%; margin-top: 4px; }
+
+  .layer-list { display: flex; flex-direction: column; gap: 4px; }
+  .layer-item { display: flex; align-items: center; gap: 7px; padding: 4px 6px; border-radius: 5px; cursor: pointer; font-size: 12px; }
+  .layer-item:hover { background: rgba(128,160,210,.1); }
+  .layer-item.off { opacity: 0.35; text-decoration: line-through; }
+  .swatch { width: 12px; height: 12px; border-radius: 3px; flex-shrink: 0; }
+  .layer-cnt { margin-left: auto; color: var(--muted); font-size: 11px; }
+
+  .loading-overlay {
+    position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
+    background: rgba(10,16,26,.45); font-size: 14px; font-weight: 600; z-index: 15;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="topbar">
+    <div class="brand"><span class="brand-dot"></span>Citrus 开源数据集透明浏览器</div>
+    <select id="sourceSelect" style="min-width: 265px;"></select>
+
+    <div class="seg" id="modeSeg" title="切换 CAD 矢量视图模式">
+      <button data-mode="raw">1 原始标注线</button>
+      <button data-mode="survey">2 量房清洗预览</button>
+      <button data-mode="solid" class="active">3 原生实体块</button>
+    </div>
+
+    <div class="seg" id="themeSeg" title="视觉风格">
+      <button data-theme="blueprint" class="active">蓝图</button>
+      <button data-theme="cad">纯黑</button>
+      <button data-theme="light">白底</button>
+    </div>
+
+    <div class="spacer"></div>
+    <button id="prevBtn" title="上一张 (←)">← 上一张</button>
+    <button id="nextBtn" title="下一张 (→)">下一张 →</button>
+    <button id="fitBtn" title="居中适应 (F)">适应视图</button>
+    <button id="excludeBtn" class="danger" title="踢出/恢复 (X)">踢出训练集</button>
+    <button id="exportBtn" class="good" title="导出当前样本为标准 DXF">导出 DXF</button>
+  </div>
+
+  <div class="main">
+    <div class="left">
+      <div class="left-head">
+        <div class="pills" id="filterPills"></div>
+        <div class="batch-row" id="batchRow">
+          <button id="batchPubBtn" class="danger">一键踢出公建图</button>
+          <button id="batchClearBtn">撤销本集剔除</button>
+        </div>
+      </div>
+      <div class="list" id="tileList"></div>
+      <div class="pager">
+        <button id="pagePrev">上一页</button>
+        <span id="pageInfo">0 / 0</span>
+        <button id="pageNext">下一页</button>
+      </div>
+    </div>
+
+    <div class="stage" id="stage">
+      <canvas id="canvas"></canvas>
+      <div class="rplan-stage" id="rplanStage">
+        <div class="rplan-pane">
+          <div class="rplan-pane-head">输入：户型外轮廓条件图</div>
+          <img id="rplanCondImg" alt="条件图" />
+        </div>
+        <div class="rplan-pane">
+          <div class="rplan-pane-head">真值：功能分区户型图（红墙 · 绿门 · 房间）</div>
+          <img id="rplanMainImg" alt="户型图" />
+        </div>
+      </div>
+      <div class="hud-top">
+        <div class="hud-badge" id="tileTitle">加载中...</div>
+        <div class="hud-badge" id="publicBanner" style="display:none; border-color:var(--danger); color:var(--danger);"></div>
+      </div>
+      <div class="hud-bottom">
+        <div class="hud-badge" id="coordHud">坐标: 0, 0 mm · 滚轮缩放 / 拖拽平移 / 悬停查尺寸</div>
+        <div class="hud-badge" id="scaleHud">标尺: 1000 mm</div>
+      </div>
+      <div class="tooltip" id="tooltip"></div>
+      <div class="loading-overlay" id="loading">正在加载数据...</div>
+    </div>
+
+    <div class="right">
+      <div class="card" id="auditCard">
+        <h4>当前样本详情</h4>
+        <div id="auditBody"></div>
+      </div>
+
+      <div class="card" id="kujialeCard" style="display:none;">
+        <h4>户型 &amp; 家具布局显示控制</h4>
+        <label class="chk-row"><input type="checkbox" id="chkShowLayoutRooms" checked />显示房间功能底色与面积</label>
+        <label class="chk-row"><input type="checkbox" id="chkHideDecor" checked />隐藏小摆件/挂画/灯具（只看大件主家具）</label>
+        <label class="chk-row"><input type="checkbox" id="chkFurnLabels" checked />显示家具中文名称</label>
+        <label class="chk-row"><input type="checkbox" id="chkFurnArrows" checked />显示家具正面朝向指示</label>
+      </div>
+
+      <div class="card" id="npzParamCard">
+        <h4>量房清洗 &amp; 实体切块参数</h4>
+        <label class="chk-row"><input type="checkbox" id="chkKeepDoors" />保留门扇 / 门弧线</label>
+        <label class="chk-row"><input type="checkbox" id="chkOverlayLines" checked />实体模式下叠加原结构线</label>
+        <label class="chk-row"><input type="checkbox" id="chkUnclosed" checked />红虚线高亮未闭合墙线</label>
+        <label class="chk-row"><input type="checkbox" id="chkShowRooms" checked />显示闭合房间底色</label>
+        <div class="slider-row">
+          <label><span>端点自动吸附容差</span><strong id="snapVal">15 mm</strong></label>
+          <input type="range" id="snapSlider" min="2" max="35" step="1" value="15" />
+        </div>
+      </div>
+
+      <div class="card" id="layerCard">
+        <h4>图层 / 构件清单</h4>
+        <div class="layer-list" id="layerList"></div>
+      </div>
+
+      <div class="card" style="font-size:11.5px; color:var(--muted); line-height:1.6;">
+        <strong style="color:var(--text);">快捷键</strong><br/>
+        <code>← / →</code> 切换上/下一张样本<br/>
+        <code>1 / 2 / 3</code> 切换 CAD 模式<br/>
+        <code>X</code> 一键踢出或恢复当前样本<br/>
+        <code>F</code> 居中铺满画面
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const SOLID_STYLES = {
+  wall_solid:    { zh: '实心墙/柱块', fill: 'rgba(255, 110, 100, 0.42)', stroke: '#ff6e64', fillLight: 'rgba(217, 56, 46, 0.32)', strokeLight: '#b91c1c' },
+  curtain_solid: { zh: '实心幕墙块',  fill: 'rgba(186, 145, 255, 0.40)', stroke: '#ba91ff', fillLight: 'rgba(124, 58, 237, 0.28)', strokeLight: '#6d28d9' },
+  window_solid:  { zh: '实心窗块',    fill: 'rgba(95, 200, 255, 0.48)',  stroke: '#5fc8ff', fillLight: 'rgba(2, 132, 199, 0.34)', strokeLight: '#0369a1' },
+  core_solid:    { zh: '楼梯/电梯块', fill: 'rgba(240, 220, 90, 0.28)',  stroke: '#f0dc5a', fillLight: 'rgba(202, 138, 4, 0.25)', strokeLight: '#a16207' },
+  room_space:    { zh: '闭合房间区',  fill: 'rgba(61, 214, 140, 0.11)',  stroke: 'rgba(61,214,140,0.45)', fillLight: 'rgba(22, 163, 74, 0.10)', strokeLight: '#15803d' },
+  other_block:   { zh: '其他封闭块',  fill: 'rgba(120, 140, 165, 0.16)', stroke: 'rgba(120,140,165,0.4)', fillLight: 'rgba(100,116,139,0.12)', strokeLight: '#64748b' },
+};
+
+const state = {
+  meta: null,
+  source: '',
+  sourceKind: 'kujiale_layout',
+  filter: 'all',
+  offset: 0,
+  limit: 80,
+  listData: null,
+  currentIdx: 0,
+  tile: null,
+  mode: 'solid',
+  theme: 'blueprint',
+  keepDoors: false,
+  snapTol: 15,
+  overlayLines: true,
+  showUnclosed: true,
+  showRooms: true,
+  showLayoutRooms: true,
+  hideDecor: true,
+  showFurnLabels: true,
+  showFurnArrows: true,
+  hiddenLineClasses: new Set(),
+  hiddenSolidKinds: new Set(),
+  hiddenKjClasses: new Set(),
+  cx: 2500, cy: 2500, scale: 0.08,
+  dragging: false, lastX: 0, lastY: 0,
+  hoverItem: null,
+};
+
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+const stage = document.getElementById('stage');
+const tooltip = document.getElementById('tooltip');
+
+function worldToScreen(wx, wy) {
+  const rect = canvas.getBoundingClientRect();
+  return [
+    rect.width / 2 + (wx - state.cx) * state.scale,
+    rect.height / 2 - (wy - state.cy) * state.scale,
+  ];
+}
+function screenToWorld(sx, sy) {
+  const rect = canvas.getBoundingClientRect();
+  return [
+    state.cx + (sx - rect.width / 2) / state.scale,
+    state.cy - (sy - rect.height / 2) / state.scale,
+  ];
+}
+function resizeCanvas() {
+  const rect = stage.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+  canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  render();
+}
+window.addEventListener('resize', resizeCanvas);
+
+function fitView() {
+  if (!state.tile || state.tile.kind === 'rplan_zip') return;
+  const [x0, y0, x1, y1] = state.tile.bbox;
+  const rect = canvas.getBoundingClientRect();
+  const spanX = Math.max(200, x1 - x0);
+  const spanY = Math.max(200, y1 - y0);
+  state.cx = (x0 + x1) / 2;
+  state.cy = (y0 + y1) / 2;
+  const pad = 70;
+  state.scale = Math.min((rect.width - pad * 2) / spanX, (rect.height - pad * 2) / spanY);
+  render();
+}
+function isLight() { return state.theme === 'light'; }
+
+function drawGrid(w, h) {
+  const rawStep = 80 / state.scale;
+  const candidates = [50, 100, 200, 500, 1000, 2000, 5000, 10000];
+  let step = candidates[candidates.length - 1];
+  for (const c of candidates) { if (c >= rawStep) { step = c; break; } }
+
+  const [wx0, wy1] = screenToWorld(0, 0);
+  const [wx1, wy0] = screenToWorld(w, h);
+  const startX = Math.floor(wx0 / step) * step;
+  const startY = Math.floor(wy0 / step) * step;
+
+  const style = getComputedStyle(document.body);
+  const colGrid = style.getPropertyValue('--grid').trim();
+  const colMaj = style.getPropertyValue('--grid-major').trim();
+
+  ctx.lineWidth = 1;
+  for (let x = startX; x <= wx1; x += step) {
+    const [sx] = worldToScreen(x, 0);
+    ctx.strokeStyle = (Math.round(x / step) % 5 === 0) ? colMaj : colGrid;
+    ctx.beginPath(); ctx.moveTo(sx, 0); ctx.lineTo(sx, h); ctx.stroke();
+  }
+  for (let y = startY; y <= wy1; y += step) {
+    const [, sy] = worldToScreen(0, y);
+    ctx.strokeStyle = (Math.round(y / step) % 5 === 0) ? colMaj : colGrid;
+    ctx.beginPath(); ctx.moveTo(0, sy); ctx.lineTo(w, sy); ctx.stroke();
+  }
+  document.getElementById('scaleHud').textContent = `网格步长: ${step >= 1000 ? (step/1000)+' m' : step+' mm'}`;
+}
+
+function drawPolygon(pts, holes) {
+  ctx.beginPath();
+  pts.forEach(([x, y], i) => {
+    const [sx, sy] = worldToScreen(x, y);
+    if (i === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
+  });
+  ctx.closePath();
+  if (holes) {
+    for (const h of holes) {
+      h.forEach(([x, y], i) => {
+        const [sx, sy] = worldToScreen(x, y);
+        if (i === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
+      });
+      ctx.closePath();
+    }
+  }
+}
+
+function hexToRgba(hex, alpha) {
+  const h = (hex || '#64748b').replace('#', '');
+  const n = parseInt(h.length === 3 ? h.split('').map(c => c + c).join('') : h, 16);
+  const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+  return `rgba(${r},${g},${b},${alpha})`;
+}
+
+function renderKujialeLayout(light) {
+  const ly = state.tile.layout;
+
+  // 0. Semantic rooms (present in 3D-FRONT)
+  if (state.showLayoutRooms && ly.rooms && ly.rooms.length > 0) {
+    for (const rm of ly.rooms) {
+      drawPolygon(rm.points, rm.holes);
+      ctx.fillStyle = hexToRgba(rm.color, light ? 0.16 : 0.14);
+      ctx.strokeStyle = hexToRgba(rm.color, light ? 0.55 : 0.35);
+      ctx.lineWidth = 1.1;
+      ctx.fill('evenodd');
+      ctx.stroke();
+    }
+  }
+
+  // 1. Furniture polygons first (decor softly underneath, main furniture crisp on top)
+  const furns = (ly.furniture || []).filter(f => !(state.hideDecor && f.is_decor) && !state.hiddenKjClasses.has(f.cls));
+  const sortedFurns = [...furns].sort((a, b) => (a.is_decor ? 0 : 1) - (b.is_decor ? 0 : 1));
+  for (const f of sortedFurns) {
+    drawPolygon(f.points);
+    if (f.is_decor) {
+      ctx.save();
+      ctx.setLineDash([4, 3]);
+      ctx.fillStyle = light ? 'rgba(120,135,160,0.08)' : 'rgba(130,155,190,0.10)';
+      ctx.strokeStyle = light ? 'rgba(120,135,160,0.45)' : 'rgba(140,165,200,0.42)';
+      ctx.lineWidth = 1.1;
+      ctx.fill(); ctx.stroke();
+      ctx.restore();
+    } else {
+      ctx.fillStyle = light ? 'rgba(22, 163, 74, 0.16)' : 'rgba(61, 214, 140, 0.20)';
+      ctx.strokeStyle = light ? '#15803d' : '#4ce09b';
+      ctx.lineWidth = 1.8;
+      ctx.fill(); ctx.stroke();
+    }
+
+    if (state.showFurnArrows && !f.is_decor) {
+      const [cx, cy] = worldToScreen(f.center[0], f.center[1]);
+      const [fx, fy] = worldToScreen(f.front[0], f.front[1]);
+      ctx.strokeStyle = light ? '#0f766e' : '#9cf6cc';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(fx, fy); ctx.stroke();
+      ctx.fillStyle = light ? '#0f766e' : '#9cf6cc';
+      ctx.beginPath(); ctx.arc(fx, fy, 2.6, 0, Math.PI * 2); ctx.fill();
+    }
+
+    if (state.showFurnLabels && !f.is_decor) {
+      const [cx, cy] = worldToScreen(f.center[0], f.center[1]);
+      ctx.fillStyle = light ? '#12263a' : '#e6fff2';
+      ctx.font = '600 11.5px -apple-system, "PingFang SC", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(f.zh, cx, cy);
+    }
+  }
+
+  // 2. Walls
+  ctx.strokeStyle = light ? '#b91c1c' : '#ff6e64';
+  ctx.lineWidth = 3.2;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  for (const w of ly.walls || []) {
+    const [ax, ay] = worldToScreen(w.a[0], w.a[1]);
+    const [bx, by] = worldToScreen(w.b[0], w.b[1]);
+    ctx.moveTo(ax, ay); ctx.lineTo(bx, by);
+  }
+  ctx.stroke();
+
+  // 3. Windows
+  ctx.strokeStyle = light ? '#0284c7' : '#5fc8ff';
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  for (const win of ly.windows || []) {
+    const [ax, ay] = worldToScreen(win.a[0], win.a[1]);
+    const [bx, by] = worldToScreen(win.b[0], win.b[1]);
+    ctx.moveTo(ax, ay); ctx.lineTo(bx, by);
+  }
+  ctx.stroke();
+
+  // 4. Doors
+  ctx.strokeStyle = light ? '#d97706' : '#ffaf50';
+  ctx.lineWidth = 4.5;
+  ctx.beginPath();
+  for (const d of ly.doors || []) {
+    const [ax, ay] = worldToScreen(d.a[0], d.a[1]);
+    const [bx, by] = worldToScreen(d.b[0], d.b[1]);
+    ctx.moveTo(ax, ay); ctx.lineTo(bx, by);
+  }
+  ctx.stroke();
+
+  // 5. Room labels on top (when rooms exist)
+  if (state.showLayoutRooms && ly.rooms && ly.rooms.length > 0) {
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (const rm of ly.rooms) {
+      if (rm.area_m2 < 0.8 || !rm.label_pos) continue;
+      const [rx, ry] = worldToScreen(rm.label_pos[0], rm.label_pos[1]);
+      const line1 = rm.zh;
+      const line2 = `${rm.area_m2} m²`;
+      ctx.font = '700 12px -apple-system, "PingFang SC", sans-serif';
+      const tw = Math.max(ctx.measureText(line1).width, ctx.measureText(line2).width) + 12;
+      ctx.fillStyle = light ? 'rgba(255,255,255,0.82)' : 'rgba(13,24,38,0.78)';
+      ctx.strokeStyle = hexToRgba(rm.color, 0.75);
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.roundRect(rx - tw / 2, ry - 15, tw, 30, 5);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = light ? '#102030' : '#f0f7ff';
+      ctx.fillText(line1, rx, ry - 5);
+      ctx.font = '500 10.5px -apple-system, "PingFang SC", sans-serif';
+      ctx.fillStyle = light ? '#4a607a' : '#9cc0e6';
+      ctx.fillText(line2, rx, ry + 8);
+    }
+    ctx.restore();
+  }
+}
+
+function render() {
+  const rect = canvas.getBoundingClientRect();
+  const w = rect.width, h = rect.height;
+  ctx.clearRect(0, 0, w, h);
+  if (!state.tile || state.tile.kind === 'rplan_zip') return;
+  drawGrid(w, h);
+  const light = isLight();
+
+  if (state.tile.kind === 'kujiale_layout') {
+    renderKujialeLayout(light);
+  } else if (state.mode === 'solid') {
+    const order = ['room_space', 'other_block', 'core_solid', 'wall_solid', 'curtain_solid', 'window_solid'];
+    for (const kind of order) {
+      if (kind === 'room_space' && !state.showRooms) continue;
+      if (state.hiddenSolidKinds.has(kind)) continue;
+      const st = SOLID_STYLES[kind];
+      ctx.fillStyle = light ? st.fillLight : st.fill;
+      ctx.strokeStyle = light ? st.strokeLight : st.stroke;
+      ctx.lineWidth = (kind === 'room_space') ? 1.2 : 1.8;
+      for (const blk of state.tile.entities.blocks) {
+        if (blk.kind !== kind) continue;
+        drawPolygon(blk.points, blk.holes);
+        ctx.fill('evenodd'); ctx.stroke();
+      }
+    }
+    if (state.overlayLines) {
+      ctx.lineWidth = 1;
+      for (const ln of state.tile.lines) {
+        if (!ln.sv || state.hiddenLineClasses.has(ln.y)) continue;
+        ctx.strokeStyle = light ? 'rgba(30,45,70,0.35)' : 'rgba(220,235,255,0.28)';
+        ctx.beginPath();
+        ln.c.forEach(([x, y], i) => {
+          const [sx, sy] = worldToScreen(x, y);
+          if (i === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
+        });
+        ctx.stroke();
+      }
+    }
+    if (state.showUnclosed && state.tile.entities.unclosed_wall_lines.length > 0) {
+      ctx.save();
+      ctx.strokeStyle = '#ff3b5c'; ctx.lineWidth = 2.4; ctx.setLineDash([6, 4]);
+      for (const coords of state.tile.entities.unclosed_wall_lines) {
+        ctx.beginPath();
+        coords.forEach(([x, y], i) => {
+          const [sx, sy] = worldToScreen(x, y);
+          if (i === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
+        });
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  } else {
+    const classes = state.meta.classes;
+    const drawOrder = [11, 9, 10, 2, 8, 1, 7, 3, 4, 5, 6, 0];
+    const buckets = Array.from({ length: 12 }, () => []);
+    for (const ln of state.tile.lines) {
+      if (state.mode === 'survey' && !ln.sv) continue;
+      if (state.hiddenLineClasses.has(ln.y)) continue;
+      buckets[ln.y].push(ln);
+    }
+    for (const clsId of drawOrder) {
+      const list = buckets[clsId];
+      if (!list.length) continue;
+      let col = classes[clsId].color;
+      if (light && clsId === 11) col = '#9aa8ba';
+      if (light && clsId === 7) col = '#0284c7';
+      ctx.strokeStyle = col;
+      ctx.lineWidth = (clsId === 11) ? 1 : (clsId === 0 || clsId === 7 ? 2.4 : 2);
+      ctx.beginPath();
+      for (const ln of list) {
+        ln.c.forEach(([x, y], i) => {
+          const [sx, sy] = worldToScreen(x, y);
+          if (i === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
+        });
+      }
+      ctx.stroke();
+    }
+  }
+
+  // Hover highlight
+  if (state.hoverItem) {
+    ctx.save();
+    if (state.hoverItem.type === 'block' || state.hoverItem.type === 'kj_furn' || state.hoverItem.type === 'kj_room') {
+      drawPolygon(state.hoverItem.data.points, state.hoverItem.data.holes);
+      ctx.fillStyle = state.hoverItem.type === 'kj_room' ? 'rgba(255,255,255,0.10)' : 'rgba(255,255,255,0.25)';
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = state.hoverItem.type === 'kj_room' ? 2 : 3;
+      ctx.fill('evenodd'); ctx.stroke();
+    } else if (state.hoverItem.type === 'line') {
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4.2;
+      ctx.beginPath();
+      state.hoverItem.data.c.forEach(([x, y], i) => {
+        const [sx, sy] = worldToScreen(x, y);
+        if (i === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
+      });
+      ctx.stroke();
+    } else if (state.hoverItem.type === 'kj_seg') {
+      const d = state.hoverItem.data;
+      const [ax, ay] = worldToScreen(d.a[0], d.a[1]);
+      const [bx, by] = worldToScreen(d.b[0], d.b[1]);
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+    }
+    ctx.restore();
+  }
+}
+
+function pointInPoly(px, py, pts) {
+  let inside = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const xi = pts[i][0], yi = pts[i][1], xj = pts[j][0], yj = pts[j][1];
+    const inter = ((yi > py) !== (yj > py)) && (px < (xj - xi) * (py - yi) / (yj - yi + 1e-12) + xi);
+    if (inter) inside = !inside;
+  }
+  return inside;
+}
+function distToSeg(px, py, a, b) {
+  const dx = b[0] - a[0], dy = b[1] - a[1];
+  const l2 = dx * dx + dy * dy;
+  if (l2 < 1e-9) return Math.hypot(px - a[0], py - a[1]);
+  let t = Math.max(0, Math.min(1, ((px - a[0]) * dx + (py - a[1]) * dy) / l2));
+  return Math.hypot(px - (a[0] + t * dx), py - (a[1] + t * dy));
+}
+
+function pickAt(wx, wy) {
+  if (!state.tile || state.tile.kind === 'rplan_zip') return null;
+  const tolWorld = 12 / state.scale;
+
+  if (state.tile.kind === 'kujiale_layout') {
+    const ly = state.tile.layout;
+    for (const d of ly.doors || []) {
+      if (distToSeg(wx, wy, d.a, d.b) < tolWorld) return { type: 'kj_seg', label: '门', data: d };
+    }
+    for (const win of ly.windows || []) {
+      if (distToSeg(wx, wy, win.a, win.b) < tolWorld) return { type: 'kj_seg', label: '窗', data: win };
+    }
+    let bestF = null;
+    for (const f of ly.furniture || []) {
+      if ((state.hideDecor && f.is_decor) || state.hiddenKjClasses.has(f.cls)) continue;
+      if (pointInPoly(wx, wy, f.points)) {
+        if (!bestF || (f.w_mm * f.d_mm < bestF.w_mm * bestF.d_mm)) bestF = f;
+      }
+    }
+    if (bestF) return { type: 'kj_furn', data: bestF };
+    for (const w of ly.walls || []) {
+      if (distToSeg(wx, wy, w.a, w.b) < tolWorld) return { type: 'kj_seg', label: '墙体', data: w };
+    }
+    if (state.showLayoutRooms && ly.rooms) {
+      let bestR = null;
+      for (const rm of ly.rooms) {
+        if (pointInPoly(wx, wy, rm.points) && !(rm.holes || []).some(h => pointInPoly(wx, wy, h))) {
+          if (!bestR || rm.area_m2 < bestR.area_m2) bestR = rm;
+        }
+      }
+      if (bestR) return { type: 'kj_room', data: bestR };
+    }
+    return null;
+  }
+
+  if (state.mode === 'solid') {
+    let best = null;
+    for (const blk of state.tile.entities.blocks) {
+      if (blk.kind === 'room_space' && !state.showRooms) continue;
+      if (state.hiddenSolidKinds.has(blk.kind)) continue;
+      if (pointInPoly(wx, wy, blk.points)) {
+        if ((blk.holes || []).some(h => pointInPoly(wx, wy, h))) continue;
+        if (!best || blk.area_m2 < best.area_m2) best = blk;
+      }
+    }
+    return best ? { type: 'block', data: best } : null;
+  }
+  let best = null, bestD = tolWorld;
+  for (const ln of state.tile.lines) {
+    if (state.mode === 'survey' && !ln.sv) continue;
+    if (state.hiddenLineClasses.has(ln.y)) continue;
+    for (let i = 0; i < ln.c.length - 1; i++) {
+      const d = distToSeg(wx, wy, ln.c[i], ln.c[i + 1]);
+      if (d < bestD) { bestD = d; best = ln; }
+    }
+  }
+  return best ? { type: 'line', data: best } : null;
+}
+
+canvas.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  const rect = canvas.getBoundingClientRect();
+  const sx = e.clientX - rect.left, sy = e.clientY - rect.top;
+  const [wx, wy] = screenToWorld(sx, sy);
+  const factor = e.deltaY < 0 ? 1.15 : 1 / 1.15;
+  state.scale = Math.max(0.002, Math.min(3.0, state.scale * factor));
+  state.cx = wx - (sx - rect.width / 2) / state.scale;
+  state.cy = wy + (sy - rect.height / 2) / state.scale;
+  render();
+}, { passive: false });
+
+canvas.addEventListener('mousedown', (e) => { state.dragging = true; state.lastX = e.clientX; state.lastY = e.clientY; });
+window.addEventListener('mouseup', () => { state.dragging = false; });
+
+canvas.addEventListener('mousemove', (e) => {
+  const rect = canvas.getBoundingClientRect();
+  const sx = e.clientX - rect.left, sy = e.clientY - rect.top;
+  if (state.dragging) {
+    const dx = e.clientX - state.lastX, dy = e.clientY - state.lastY;
+    state.lastX = e.clientX; state.lastY = e.clientY;
+    state.cx -= dx / state.scale; state.cy += dy / state.scale;
+    tooltip.style.display = 'none';
+    render();
+    return;
+  }
+  const [wx, wy] = screenToWorld(sx, sy);
+  document.getElementById('coordHud').textContent = `坐标: ${Math.round(wx)}, ${Math.round(wy)} mm · 缩放 ${(state.scale*100).toFixed(1)}%`;
+
+  const hit = pickAt(wx, wy);
+  const changed = (hit?.data !== state.hoverItem?.data);
+  state.hoverItem = hit;
+  if (changed) render();
+
+  if (hit) {
+    if (hit.type === 'kj_furn') {
+      const f = hit.data;
+      tooltip.innerHTML = `
+        <strong>${f.zh}</strong> <span style="color:#8aa0bc;">(${f.cls})</span><br/>
+        尺寸：<strong>${f.w_mm} × ${f.d_mm} × 高 ${f.h_mm} mm</strong><br/>
+        中心 Z：${f.z_mm} mm · 朝向：${f.angle_deg}°
+      `;
+    } else if (hit.type === 'kj_room') {
+      const rm = hit.data;
+      tooltip.innerHTML = `
+        <strong>${rm.zh}</strong> <span style="color:#8aa0bc;">(${rm.type})</span><br/>
+        净面积：<strong>${rm.area_m2} m²</strong>
+      `;
+    } else if (hit.type === 'kj_seg') {
+      const d = hit.data;
+      tooltip.innerHTML = hit.label === '墙体'
+        ? `<strong>墙体</strong> (${d.id})<br/>长：<strong>${d.length_mm} mm</strong> · 高：${d.height_mm} mm`
+        : `<strong>${hit.label}</strong> (${d.id})<br/>宽：<strong>${d.width_mm} mm</strong> · 高：${d.height_mm} mm · 所属 ${d.wall_id}`;
+    } else if (hit.type === 'block') {
+      const b = hit.data;
+      tooltip.innerHTML = `<strong>${b.label}</strong> (${b.id})<br/>厚：<strong>${b.thickness_mm} mm</strong> · 长：${b.length_mm} mm · 面积：<strong>${b.area_m2} m²</strong>`;
+    } else {
+      const ln = hit.data;
+      const cls = state.meta.classes[ln.y];
+      tooltip.innerHTML = `大类：<strong style="color:${cls.color};">${cls.zh}</strong><br/>原始细类：<strong>${ln.rz}</strong>`;
+    }
+    tooltip.style.display = 'block';
+    tooltip.style.left = Math.min(rect.width - 260, sx + 14) + 'px';
+    tooltip.style.top = Math.min(rect.height - 100, sy + 14) + 'px';
+  } else {
+    tooltip.style.display = 'none';
+  }
+});
+canvas.addEventListener('mouseleave', () => { tooltip.style.display = 'none'; if (state.hoverItem) { state.hoverItem = null; render(); } });
+canvas.addEventListener('dblclick', fitView);
+
+async function api(url, opts) {
+  const r = await fetch(url, opts);
+  const data = await r.json();
+  if (!r.ok) throw new Error(data.error || '请求失败');
+  return data;
+}
+
+async function init() {
+  state.meta = await api('/api/meta');
+  const sel = document.getElementById('sourceSelect');
+  sel.innerHTML = '';
+  for (const s of state.meta.sources) {
+    const opt = document.createElement('option');
+    opt.value = s.id;
+    opt.textContent = `[${s.group}] ${s.name}`;
+    sel.appendChild(opt);
+  }
+  state.source = state.meta.sources[0]?.id || '';
+  state.sourceKind = state.meta.sources[0]?.kind || 'npz';
+  sel.value = state.source;
+  resizeCanvas();
+  await loadList(true);
+}
+
+async function loadList(selectFirst = false) {
+  const data = await api(`/api/list?source=${encodeURIComponent(state.source)}&filter=${state.filter}&offset=${state.offset}&limit=${state.limit}`);
+  state.listData = data;
+  state.sourceKind = data.kind || 'npz';
+  syncModePanels();
+  renderFilterPills(data.counts);
+  renderListItems(data);
+  if (selectFirst && data.items.length > 0) await loadTile(data.items[0].idx, true);
+}
+
+function syncModePanels() {
+  const isNpz = state.sourceKind === 'npz';
+  const isKj = state.sourceKind === 'kujiale_layout';
+  const isRp = state.sourceKind === 'rplan_zip';
+  document.getElementById('modeSeg').style.display = isNpz ? 'inline-flex' : 'none';
+  document.getElementById('npzParamCard').style.display = isNpz ? 'block' : 'none';
+  document.getElementById('kujialeCard').style.display = isKj ? 'block' : 'none';
+  document.getElementById('batchRow').style.display = isNpz ? 'flex' : 'none';
+  document.getElementById('exportBtn').disabled = isRp;
+  document.getElementById('rplanStage').style.display = isRp ? 'flex' : 'none';
+  canvas.style.display = isRp ? 'none' : 'block';
+  document.getElementById('coordHud').style.display = isRp ? 'none' : 'inline-flex';
+  document.getElementById('scaleHud').style.display = isRp ? 'none' : 'inline-flex';
+}
+
+function renderFilterPills(c) {
+  const defs = state.sourceKind === 'npz'
+    ? [['all', '全部', c.all], ['good', '正常', c.good], ['public', '公建/车库', c.public], ['bad', '异常', c.bad], ['residential', '住宅', c.residential], ['excluded', '已踢出', c.excluded]]
+    : [['all', '全部', c.all], ['excluded', '已踢出', c.excluded]];
+  const box = document.getElementById('filterPills');
+  box.innerHTML = '';
+  for (const [k, label, cnt] of defs) {
+    const el = document.createElement('span');
+    el.className = 'pill' + (state.filter === k ? ' active' : '');
+    el.innerHTML = `${label} <span class="cnt">${cnt}</span>`;
+    el.onclick = () => { state.filter = k; state.offset = 0; loadList(true); };
+    box.appendChild(el);
+  }
+}
+
+function renderListItems(data) {
+  const box = document.getElementById('tileList');
+  box.innerHTML = '';
+  for (const it of data.items) {
+    const div = document.createElement('div');
+    div.className = 'item' + (it.idx === state.currentIdx ? ' selected' : '') + (it.excluded ? ' excluded' : '');
+    let tags = '';
+    if (it.excluded) tags += `<span class="tag ex">已踢出</span>`;
+    if (it.public_hits?.length) tags += `<span class="tag">${it.public_hits[0]}</span>`;
+    const title = it.scene_id ? `#${String(it.idx).padStart(4, '0')} · ${it.scene_id}` : `#${String(it.idx).padStart(4, '0')}`;
+    const sub = data.kind === 'kujiale_layout'
+      ? (it.wall > 0 || it.furn > 0
+          ? `<span>墙 ${it.wall}</span><span>门 ${it.door}</span><span>窗 ${it.window}</span><span>家具 ${it.furn}</span>`
+          : `<span>精装矢量 JSON 整屋</span>`)
+      : data.kind === 'rplan_zip'
+      ? `<span>中文住宅语义户型图</span>`
+      : `<span>墙 ${it.wall}</span><span>窗 ${it.window}</span><span>门 ${it.door}</span><span>杂线 ${Math.round(it.other_ratio * 100)}%</span>`;
+    div.innerHTML = `
+      <div class="item-top"><span class="dot ${it.status}"></span><span class="item-title" title="${title}">${title}</span>${tags}</div>
+      <div class="item-sub">${sub}</div>
+    `;
+    div.onclick = () => loadTile(it.idx, true);
+    box.appendChild(div);
+  }
+  const start = data.total_filtered ? data.offset + 1 : 0;
+  const end = Math.min(data.total_filtered, data.offset + data.items.length);
+  document.getElementById('pageInfo').textContent = `${start}-${end} / ${data.total_filtered}`;
+}
+
+async function loadTile(idx, refit = false) {
+  state.currentIdx = idx;
+  state.hiddenKjClasses.clear();
+  document.getElementById('loading').style.display = 'flex';
+  try {
+    const url = `/api/tile?source=${encodeURIComponent(state.source)}&idx=${idx}&keep_doors=${state.keepDoors ? 1 : 0}&snap_tol=${state.snapTol}`;
+    state.tile = await api(url);
+    updateInspector();
+    if (state.listData) renderListItems(state.listData);
+    if (state.tile.kind === 'rplan_zip') {
+      document.getElementById('rplanCondImg').src = state.tile.rplan.condDataUrl;
+      document.getElementById('rplanMainImg').src = state.tile.rplan.imageDataUrl;
+    } else if (refit) {
+      fitView();
+    } else {
+      render();
+    }
+  } finally {
+    document.getElementById('loading').style.display = 'none';
+  }
+}
+
+function updateInspector() {
+  const t = state.tile;
+  if (!t) return;
+  const a = t.audit;
+  const tagName = t.scene_id ? `${t.scene_id} (#${t.idx})` : `#${String(t.idx).padStart(4, '0')}`;
+  document.getElementById('tileTitle').innerHTML = `<strong>${t.source_name}</strong> · ${tagName}`;
+
+  const pub = document.getElementById('publicBanner');
+  if (a.public_hits?.length) { pub.style.display = 'inline-flex'; pub.textContent = `⚠ 公建构件：${a.public_hits.join('、')}`; }
+  else pub.style.display = 'none';
+
+  const exBtn = document.getElementById('excludeBtn');
+  exBtn.textContent = a.excluded ? '已踢出 · 点击恢复' : '踢出训练集';
+  exBtn.classList.toggle('active', Boolean(a.excluded));
+
+  const body = document.getElementById('auditBody');
+  if (t.kind === 'kujiale_layout') {
+    const ly = t.layout;
+    const spanX = ((t.bbox[2] - t.bbox[0]) / 1000).toFixed(2);
+    const spanY = ((t.bbox[3] - t.bbox[1]) / 1000).toFixed(2);
+    const mainF = ly.furniture.filter(f => !f.is_decor).length;
+    const decorF = ly.furniture.length - mainF;
+    const roomRow = (ly.rooms && ly.rooms.length)
+      ? `<div class="kv"><span class="k">语义房间数</span><span class="v" style="color:var(--accent);">${ly.rooms.length} 间 · ${ly.rooms.reduce((s, r) => s + r.area_m2, 0).toFixed(1)} m²</span></div>`
+      : '';
+    body.innerHTML = `
+      <div class="kv"><span class="k">平面尺寸</span><span class="v">${spanX} m × ${spanY} m</span></div>
+      ${roomRow}
+      <div class="kv"><span class="k">墙线 / 门 / 窗</span><span class="v">${ly.walls.length} / ${ly.doors.length} / ${ly.windows.length}</span></div>
+      <div class="kv"><span class="k">大件主家具</span><span class="v" style="color:var(--good);">${mainF} 件</span></div>
+      <div class="kv"><span class="k">小摆件/挂画/灯具</span><span class="v">${decorF} 件</span></div>
+    `;
+  } else if (t.kind === 'rplan_zip') {
+    body.innerHTML = `
+      <div class="kv"><span class="k">样本编号</span><span class="v">${t.rplan.id}</span></div>
+      <div class="kv"><span class="k">格式</span><span class="v">256×256 配对图</span></div>
+      <p style="font-size:11.5px; color:var(--muted); margin:6px 0 0;">${t.rplan.text}</p>
+    `;
+  } else {
+    const es = t.entities.stats;
+    const closurePct = Math.round((es.wall_closure_ratio || 0) * 100);
+    const closureCol = closurePct >= 80 ? 'var(--good)' : (closurePct >= 50 ? 'var(--warn)' : 'var(--danger)');
+    body.innerHTML = `
+      <div class="kv"><span class="k">总矢量图元</span><span class="v">${a.nodes} 根</span></div>
+      <div class="kv"><span class="k">家具/杂线占比</span><span class="v">${Math.round(a.other_ratio * 100)}%</span></div>
+      <div class="kv"><span class="k">实心墙 / 幕墙 / 窗</span><span class="v">${es.wall_blocks} / ${es.curtain_blocks} / ${es.window_blocks}</span></div>
+      <div class="kv"><span class="k">闭合房间区</span><span class="v">${es.room_blocks} 个</span></div>
+      <div class="kv"><span class="k">墙体闭合率</span><span class="v" style="color:${closureCol};">${closurePct}%</span></div>
+      <div class="bar"><div class="bar-fill" style="width:${closurePct}%; background:${closureCol};"></div></div>
+    `;
+  }
+  renderLayerList();
+}
+
+function renderLayerList() {
+  const box = document.getElementById('layerList');
+  box.innerHTML = '';
+  if (!state.tile) return;
+
+  if (state.tile.kind === 'rplan_zip') {
+    box.innerHTML = '<div style="font-size:11.5px;color:var(--muted);">红=墙体 · 绿=门 · 白=室内房间 · 灰=室外背景</div>';
+    return;
+  }
+  if (state.tile.kind === 'kujiale_layout') {
+    const counts = new Map();
+    for (const f of state.tile.layout.furniture || []) {
+      if (state.hideDecor && f.is_decor) continue;
+      const cur = counts.get(f.cls) || { cls: f.cls, zh: f.zh, is_decor: f.is_decor, n: 0 };
+      cur.n++;
+      counts.set(f.cls, cur);
+    }
+    if (!counts.size) {
+      box.innerHTML = '<div style="font-size:11.5px;color:var(--muted);">该户型为纯结构（无家具标注）</div>';
+      return;
+    }
+    for (const row of [...counts.values()].sort((a, b) => b.n - a.n)) {
+      const div = document.createElement('div');
+      div.className = 'layer-item' + (state.hiddenKjClasses.has(row.cls) ? ' off' : '');
+      const col = row.is_decor ? '#7c93b0' : '#4ce09b';
+      div.innerHTML = `<span class="swatch" style="background:${col};"></span><span>${row.zh} <small style="color:var(--muted);">(${row.cls})</small></span><span class="layer-cnt">${row.n}</span>`;
+      div.onclick = () => {
+        if (state.hiddenKjClasses.has(row.cls)) state.hiddenKjClasses.delete(row.cls);
+        else state.hiddenKjClasses.add(row.cls);
+        renderLayerList(); render();
+      };
+      box.appendChild(div);
+    }
+    return;
+  }
+
+  if (state.mode === 'solid') {
+    const counts = {};
+    for (const b of state.tile.entities.blocks) counts[b.kind] = (counts[b.kind] || 0) + 1;
+    for (const [kind, st] of Object.entries(SOLID_STYLES)) {
+      const div = document.createElement('div');
+      div.className = 'layer-item' + (state.hiddenSolidKinds.has(kind) ? ' off' : '');
+      div.innerHTML = `<span class="swatch" style="background:${st.stroke};"></span><span>${st.zh}</span><span class="layer-cnt">${counts[kind] || 0}</span>`;
+      div.onclick = () => {
+        if (state.hiddenSolidKinds.has(kind)) state.hiddenSolidKinds.delete(kind);
+        else state.hiddenSolidKinds.add(kind);
+        renderLayerList(); render();
+      };
+      box.appendChild(div);
+    }
+  } else {
+    const counts = Array(12).fill(0);
+    for (const ln of state.tile.lines) {
+      if (state.mode === 'survey' && !ln.sv) continue;
+      counts[ln.y]++;
+    }
+    for (const cls of state.meta.classes) {
+      const div = document.createElement('div');
+      div.className = 'layer-item' + (state.hiddenLineClasses.has(cls.id) ? ' off' : '');
+      div.innerHTML = `<span class="swatch" style="background:${cls.color};"></span><span>${cls.zh}</span><span class="layer-cnt">${counts[cls.id]}</span>`;
+      div.onclick = () => {
+        if (state.hiddenLineClasses.has(cls.id)) state.hiddenLineClasses.delete(cls.id);
+        else state.hiddenLineClasses.add(cls.id);
+        renderLayerList(); render();
+      };
+      box.appendChild(div);
+    }
+  }
+}
+
+function stepTile(delta) {
+  if (!state.listData?.items?.length) return;
+  const items = state.listData.items;
+  const pos = items.findIndex(x => x.idx === state.currentIdx);
+  const nextPos = pos < 0 ? 0 : Math.max(0, Math.min(items.length - 1, pos + delta));
+  if (items[nextPos] && items[nextPos].idx !== state.currentIdx) loadTile(items[nextPos].idx, true);
+}
+
+async function toggleExclude() {
+  if (!state.tile) return;
+  const nextEx = !state.tile.audit.excluded;
+  await api('/api/exclude', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ source: state.source, idx: state.currentIdx, excluded: nextEx, reason: '人工验货剔除' }),
+  });
+  state.tile.audit.excluded = nextEx;
+  updateInspector();
+  await loadList(false);
+}
+
+document.getElementById('sourceSelect').onchange = (e) => {
+  state.source = e.target.value; state.offset = 0; state.filter = 'all'; loadList(true);
+};
+document.querySelectorAll('#modeSeg button').forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll('#modeSeg button').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active'); state.mode = btn.dataset.mode; renderLayerList(); render();
+  };
+});
+document.querySelectorAll('#themeSeg button').forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll('#themeSeg button').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active'); state.theme = btn.dataset.theme;
+    document.body.className = state.theme === 'cad' ? 'theme-cad' : (state.theme === 'light' ? 'theme-light' : '');
+    render();
+  };
+});
+document.getElementById('prevBtn').onclick = () => stepTile(-1);
+document.getElementById('nextBtn').onclick = () => stepTile(1);
+document.getElementById('fitBtn').onclick = fitView;
+document.getElementById('excludeBtn').onclick = toggleExclude;
+document.getElementById('exportBtn').onclick = () => {
+  if (!state.tile || state.tile.kind === 'rplan_zip') return;
+  window.open(`/api/export-dxf?source=${encodeURIComponent(state.source)}&idx=${state.currentIdx}&mode=${state.mode}&keep_doors=${state.keepDoors?1:0}`, '_blank');
+};
+document.getElementById('batchPubBtn').onclick = async () => {
+  const res = await api('/api/exclude-batch', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({source: state.source, kind: 'public'}) });
+  alert(`已将本分片内 ${res.affected} 张疑似公建图加入剔除清单！`);
+  await loadList(false);
+  if (state.tile) await loadTile(state.currentIdx, false);
+};
+document.getElementById('batchClearBtn').onclick = async () => {
+  await api('/api/exclude-batch', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({source: state.source, kind: 'clear_source'}) });
+  await loadList(false);
+  if (state.tile) await loadTile(state.currentIdx, false);
+};
+document.getElementById('pagePrev').onclick = () => { if (state.offset > 0) { state.offset = Math.max(0, state.offset - state.limit); loadList(true); } };
+document.getElementById('pageNext').onclick = () => { if (state.listData && state.offset + state.limit < state.listData.total_filtered) { state.offset += state.limit; loadList(true); } };
+
+document.getElementById('chkShowLayoutRooms').onchange = (e) => { state.showLayoutRooms = e.target.checked; render(); };
+document.getElementById('chkHideDecor').onchange = (e) => { state.hideDecor = e.target.checked; renderLayerList(); render(); };
+document.getElementById('chkFurnLabels').onchange = (e) => { state.showFurnLabels = e.target.checked; render(); };
+document.getElementById('chkFurnArrows').onchange = (e) => { state.showFurnArrows = e.target.checked; render(); };
+document.getElementById('chkKeepDoors').onchange = (e) => { state.keepDoors = e.target.checked; loadTile(state.currentIdx, false); };
+document.getElementById('chkOverlayLines').onchange = (e) => { state.overlayLines = e.target.checked; render(); };
+document.getElementById('chkUnclosed').onchange = (e) => { state.showUnclosed = e.target.checked; render(); };
+document.getElementById('chkShowRooms').onchange = (e) => { state.showRooms = e.target.checked; render(); };
+const snapSlider = document.getElementById('snapSlider');
+snapSlider.oninput = (e) => { document.getElementById('snapVal').textContent = `${e.target.value} mm`; };
+snapSlider.onchange = (e) => { state.snapTol = Number(e.target.value); loadTile(state.currentIdx, false); };
+
+window.addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+  if (e.key === 'ArrowLeft') stepTile(-1);
+  else if (e.key === 'ArrowRight') stepTile(1);
+  else if (e.key === 'f' || e.key === 'F') fitView();
+  else if (e.key === 'x' || e.key === 'X') toggleExclude();
+  else if (e.key === '1' && state.sourceKind === 'npz') document.querySelector('#modeSeg [data-mode="raw"]').click();
+  else if (e.key === '2' && state.sourceKind === 'npz') document.querySelector('#modeSeg [data-mode="survey"]').click();
+  else if (e.key === '3' && state.sourceKind === 'npz') document.querySelector('#modeSeg [data-mode="solid"]').click();
+});
+
+init();
+</script>
+</body>
+</html>

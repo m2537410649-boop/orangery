@@ -1,0 +1,8 @@
+Copyright 2026 Mr.Tangerine
+原創程式與文件依 CC BY 4.0 授權，全文見 LICENSE-CC-BY-4.0.txt。
+分享原作或改作時請保留作者署名與授權資訊，標明變更並保留可用的來源連結。
+建議引用：Mr.Tangerine（2026）。《CAD 自动化》v2.0.0。https://creativecommons.org/licenses/by/4.0/
+例外
+* 模型（端到端识别/ 下的原創程式與權重）採 CC BY-NC-SA 4.0，不得商用，見該目錄 LICENSE；訓練來源見 端到端识别/模型/NOTICE.txt。
+* 端到端识别/数据/ 及一切第三方資料維持各自條款，見 DATASETS.md。
+* 工作台/static/vendor/ 的 Three.js 保留原作者授權，見 THREE-LICENSE.txt。其他第三方依賴依其原授權。

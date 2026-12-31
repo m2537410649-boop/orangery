@@ -1,0 +1,16 @@
+[project]
+name = "cad-zidonghua"
+version = "2.0.0"
+description = "室內家裝施工圖：讀圖、識別、出圖（tools/）、工程量（工程量/）"
+requires-python = ">=3.14,<3.15"
+dependencies = [
+    "ezdxf>=1.4.5",          # 讀寫 DXF
+    "numpy>=2.5",
+    "shapely>=2.2",          # 多邊形：房間、吊頂、淨空
+    "openpyxl>=3.1.5",       # 工程量 Excel
+    "pillow>=13.0",          # 預覽 PNG
+    "ortools>=9.15",
+]
+
+[tool.uv]
+package = false              # 現在還是一堆腳本，不是可安裝的套件

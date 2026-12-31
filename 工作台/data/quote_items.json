@@ -1,0 +1,170 @@
+[
+ {
+  "key": "living_floor",
+  "group": "地面",
+  "place": "客餐厅",
+  "name": "地面砖",
+  "unit": "平方米"
+ },
+ {
+  "key": "bed_floor",
+  "group": "地面",
+  "place": "卧室",
+  "name": "木地板",
+  "unit": "平方米"
+ },
+ {
+  "key": "kitchen_floor",
+  "group": "地面",
+  "place": "厨房",
+  "name": "地面砖",
+  "unit": "平方米"
+ },
+ {
+  "key": "guest_floor",
+  "group": "地面",
+  "place": "客卫",
+  "name": "地面砖",
+  "unit": "平方米"
+ },
+ {
+  "key": "main_floor",
+  "group": "地面",
+  "place": "主卫",
+  "name": "地面砖",
+  "unit": "平方米"
+ },
+ {
+  "key": "balcony_floor",
+  "group": "地面",
+  "place": "客厅阳台",
+  "name": "地面砖",
+  "unit": "平方米"
+ },
+ {
+  "key": "kitchen_wall",
+  "group": "墙面",
+  "place": "厨房",
+  "name": "墙面砖",
+  "unit": "平方米"
+ },
+ {
+  "key": "guest_wall",
+  "group": "墙面",
+  "place": "客卫",
+  "name": "墙面砖",
+  "unit": "平方米"
+ },
+ {
+  "key": "main_wall",
+  "group": "墙面",
+  "place": "主卫",
+  "name": "墙面砖",
+  "unit": "平方米"
+ },
+ {
+  "key": "paint",
+  "group": "墙面",
+  "place": "室内",
+  "name": "墙面涂料",
+  "unit": "平方米"
+ },
+ {
+  "key": "panel",
+  "group": "墙面",
+  "place": "室内",
+  "name": "木饰面板",
+  "unit": "平方米"
+ },
+ {
+  "key": "toilet",
+  "group": "卫浴",
+  "place": "卫生间",
+  "name": "坐便器",
+  "unit": "个"
+ },
+ {
+  "key": "squat",
+  "group": "卫浴",
+  "place": "卫生间",
+  "name": "蹲便器",
+  "unit": "个"
+ },
+ {
+  "key": "shower",
+  "group": "卫浴",
+  "place": "卫生间",
+  "name": "花洒",
+  "unit": "个"
+ },
+ {
+  "key": "main_vanity",
+  "group": "卫浴",
+  "place": "主卫",
+  "name": "洗手盆柜",
+  "unit": "个"
+ },
+ {
+  "key": "guest_vanity",
+  "group": "卫浴",
+  "place": "客卫",
+  "name": "洗手盆柜",
+  "unit": "个"
+ },
+ {
+  "key": "bed_door",
+  "group": "门",
+  "place": "卧室",
+  "name": "房间门",
+  "unit": "樘"
+ },
+ {
+  "key": "kitchen_slide",
+  "group": "门",
+  "place": "厨房",
+  "name": "推拉门",
+  "unit": "平方米"
+ },
+ {
+  "key": "gypsum_flat",
+  "group": "顶面",
+  "place": "室内",
+  "name": "平吊顶",
+  "unit": "平方米"
+ },
+ {
+  "key": "gypsum_band",
+  "group": "顶面",
+  "place": "室内",
+  "name": "边吊顶",
+  "unit": "平方米"
+ },
+ {
+  "key": "kitchen_ceiling",
+  "group": "顶面",
+  "place": "厨房",
+  "name": "集成吊顶",
+  "unit": "平方米"
+ },
+ {
+  "key": "bath_ceiling",
+  "group": "顶面",
+  "place": "卫生间",
+  "name": "集成吊顶",
+  "unit": "平方米"
+ },
+ {
+  "key": "main_light",
+  "group": "灯具",
+  "place": "室内",
+  "name": "主灯",
+  "unit": "个"
+ },
+ {
+  "key": "downlight",
+  "group": "灯具",
+  "place": "室内",
+  "name": "筒灯",
+  "unit": "个"
+ }
+]
